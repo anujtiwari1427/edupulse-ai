@@ -3,7 +3,7 @@ import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { I18nextProvider } from 'react-i18next';
 import i18n from '@/src/lib/i18n';
 import { ErrorBoundary, TooltipProvider } from '@/src/components/ui';
-import { LandingPage } from '@/src/features/landing/LandingPage';
+import { Studio } from '@/src/features/generation/Studio';
 
 function lazyWithRetry<T extends React.ComponentType<any>>(
   factory: () => Promise<{ default: T }>
@@ -73,7 +73,7 @@ export default function App() {
           <BrowserRouter>
             <React.Suspense fallback={<RouteLoadingFallback />}>
               <Routes>
-                <Route path="/" element={<LandingPage />} />
+                <Route path="/" element={<Studio />} />
                 <Route path="/app" element={<AppShell />}>
                   <Route index element={<DashboardPage />} />
                   <Route path="library" element={<LibraryPage />} />

@@ -210,6 +210,8 @@ export async function generateQuestionPaperJob(
   blueprint: BlueprintRecord,
   options?: {
     title?: string;
+    bookIds?: string[];
+    chapterIds?: string[];
     onJobCreated?: (jobId: string) => void;
     onProgress?: (update: GenerationProgressUpdate) => void;
   }
@@ -242,13 +244,20 @@ export async function generateQuestionPaperJob(
   });
 
   try {
-    const [settings, bankQuestions, chapters, chunks] = await Promise.all([
+    const [settings, allQuestions, chapters, allChunks] = await Promise.all([
       repository.settingsRepo.get(),
       repository.libraryRepo.listQuestions(),
       db.chapters.orderBy('order').toArray(),
       db.chunks.toArray(),
     ]);
 
+    const books = new Set(options?.bookIds);
+    const selected = new Set(options?.chapterIds);
+    const matches = (item: {bookId?: string; chapterId?: string}) =>
+      (!books.size || books.has(item.bookId ?? '')) &&
+      (!selected.size || selected.has(item.chapterId ?? ''));
+    const bankQuestions = allQuestions.filter(matches);
+    const chunks = allChunks.filter(matches);
     const aiAvailable = isAIConfigured(settings);
     const usedIds = new Set<string>();
     const usedNormalizedTexts: string[] = [];
