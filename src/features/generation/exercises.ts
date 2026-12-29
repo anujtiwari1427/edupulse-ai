@@ -8,6 +8,12 @@ export type Item = {
 };
 export type Source = { name: string; items?: Item[]; id?: string; bookId?: string };
 
+const commonWords = new Set(
+  'the and but for with through their them this that these those from around between into over under above below during after before about across within without which where when what while because although however therefore another other some only always often sometimes usually also using have has had were are was been being can could should would must will may more most than such each very many they there these'.split(
+    ' '
+  )
+);
+
 // Keep teacher-authored Q | A pairs intact. For prose, blank one distinctive
 // word, preserving the sentence and its source language.
 export function fromNotes(text: string): Item[] {
@@ -27,7 +33,13 @@ export function fromNotes(text: string): Item[] {
     if (words.length < 4) continue;
     const answer = [...words]
       .sort((a, b) => b.length - a.length)
-      .find((w) => w.length >= 3 && !seen.has(w) && left.indexOf(w) === left.lastIndexOf(w));
+      .find(
+        (w) =>
+          w.length >= 3 &&
+          !commonWords.has(w.toLowerCase()) &&
+          !seen.has(w) &&
+          left.indexOf(w) === left.lastIndexOf(w)
+      );
     if (answer) {
       seen.add(answer);
       result.push({ text: left.replace(answer, '________'), answer });

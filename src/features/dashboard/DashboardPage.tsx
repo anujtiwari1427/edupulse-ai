@@ -8,11 +8,9 @@ import {
   FilePlus2,
   FileText,
   FolderSync,
-  GraduationCap,
   HardDrive,
   LayoutTemplate,
-  ShieldCheck,
-  Sparkles,
+  ListChecks,
 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { db } from '@/src/features/storage/db';
@@ -116,34 +114,20 @@ export function DashboardPage() {
 
   return (
     <div className="space-y-6">
-      {/* Welcome Cockpit Banner */}
-      <div className="relative overflow-hidden rounded-2xl border border-indigo-200/60 dark:border-indigo-900/40 bg-gradient-to-r from-indigo-900/10 via-indigo-600/5 to-purple-600/10 p-6 sm:p-7 shadow-xs">
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute -right-10 -top-10 h-44 w-44 rounded-full bg-indigo-500/10 blur-2xl"
-        />
-        <div className="relative flex flex-col md:flex-row md:items-center justify-between gap-5">
+      <div className="border-b border-[var(--border-hairline)] pb-5">
+        <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-5">
           <div className="space-y-1.5">
-            <div className="flex flex-wrap items-center gap-2 text-xs font-semibold text-indigo-700 dark:text-indigo-400">
-              <span className="flex items-center gap-1.5 rounded-full bg-indigo-100/80 dark:bg-indigo-950/70 px-2.5 py-0.5 border border-indigo-200 dark:border-indigo-800">
-                <GraduationCap className="h-3.5 w-3.5" />
-                {settings?.schoolName || 'School Examination Studio'}
-              </span>
-              <span className="flex items-center gap-1 rounded-full bg-emerald-100/80 dark:bg-emerald-950/70 px-2.5 py-0.5 text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
-                <ShieldCheck className="h-3.5 w-3.5" />
-                100% Local-First
-              </span>
-            </div>
-            <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-[var(--text-primary)]">
+            {settings?.schoolName && <p className="text-sm text-[var(--text-secondary)]">{settings.schoolName}</p>}
+            <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight text-[var(--text-primary)]">
               {t('dashboard.title')}
             </h1>
             <p className="max-w-2xl text-xs sm:text-sm text-[var(--text-secondary)] leading-relaxed">
-              Design balanced question papers for CBSE, ICSE & Maharashtra State Board with deterministic marks arithmetic, multi-set generation, and instant print-ready exports.
+              Create a paper from your material or continue a saved draft.
             </p>
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5 shrink-0">
-            <Link to="/app/create">
+            <Link to="/">
               <Button size="lg" leftIcon={<FilePlus2 className="h-4 w-4" />}>
                 {t('actions.createPaper')}
               </Button>
@@ -154,7 +138,7 @@ export function DashboardPage() {
                 variant="outline"
                 loading={loadingSample}
                 onClick={() => void handleLoadSample()}
-                leftIcon={<Sparkles className="h-4 w-4" />}
+                leftIcon={<ListChecks className="h-4 w-4" />}
               >
                 Load Sample Pack
               </Button>
@@ -210,32 +194,24 @@ export function DashboardPage() {
             value: books.length,
             to: '/app/library',
             icon: BookOpen,
-            badge: 'NCERT / State',
-            color: 'from-blue-500/10 to-indigo-500/10 text-blue-600 dark:text-blue-400',
           },
           {
             label: 'Question Bank',
             value: questionCount,
             to: '/app/library',
-            icon: Sparkles,
-            badge: 'Tagged & Indexed',
-            color: 'from-purple-500/10 to-indigo-500/10 text-purple-600 dark:text-purple-400',
+            icon: ListChecks,
           },
           {
             label: 'Saved Papers',
             value: papers.length,
             to: '/app/papers',
             icon: FileText,
-            badge: 'Sets A/B/C',
-            color: 'from-emerald-500/10 to-teal-500/10 text-emerald-600 dark:text-emerald-400',
           },
           {
             label: 'Board Blueprints',
             value: templateCount,
             to: '/app/templates',
             icon: LayoutTemplate,
-            badge: 'CBSE / ICSE / SSC',
-            color: 'from-amber-500/10 to-orange-500/10 text-amber-600 dark:text-amber-400',
           },
         ].map((item) => {
           const Icon = item.icon;
@@ -243,24 +219,21 @@ export function DashboardPage() {
             <Link
               key={item.label}
               to={item.to}
-              aria-label={`${item.label}: ${item.value} ${item.badge}`}
-              className="group relative min-w-0 overflow-hidden rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-3.5 sm:p-5 shadow-xs transition-all duration-200 hover:-translate-y-0.5 hover:border-[var(--border-strong)] hover:shadow-md"
+              aria-label={`${item.label}: ${item.value}`}
+              className="group relative min-w-0 overflow-hidden rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-3.5 sm:p-5 shadow-xs transition-colors hover:border-indigo-400"
             >
               <div className="flex items-center justify-between gap-2">
                 <span className="min-w-0 truncate text-xs font-semibold text-[var(--text-secondary)]">{item.label}</span>
                 <div
-                  className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br ${item.color} transition-transform group-hover:scale-110`}
+                  className="text-[var(--text-secondary)]"
                 >
                   <Icon className="h-4 w-4" />
                 </div>
               </div>
               <div className="mt-3 flex min-w-0 items-baseline justify-between gap-2">
-                <div className="text-2xl font-extrabold font-mono tabular-nums text-[var(--text-primary)] sm:text-3xl">
+                <div className="text-2xl font-semibold tabular-nums text-[var(--text-primary)] sm:text-3xl">
                   {item.value}
                 </div>
-                <span title={item.badge} className="max-w-[50%] truncate text-right text-[10px] font-medium text-[var(--text-muted)] tracking-tight">
-                  {item.badge}
-                </span>
               </div>
             </Link>
           );
@@ -301,7 +274,7 @@ export function DashboardPage() {
                         variant="primary"
                         loading={loadingSample}
                         onClick={() => void handleLoadSample()}
-                        leftIcon={<Sparkles className="h-4 w-4" />}
+                        leftIcon={<ListChecks className="h-4 w-4" />}
                       >
                         {t('actions.loadSample')}
                       </Button>
@@ -463,7 +436,7 @@ export function DashboardPage() {
                 className="w-full justify-start"
                 loading={loadingSample}
                 onClick={() => void handleLoadSample()}
-                leftIcon={<Sparkles className="h-4 w-4 text-purple-600 dark:text-purple-400" />}
+                leftIcon={<ListChecks className="h-4 w-4 text-indigo-600 dark:text-indigo-400" />}
               >
                 {t('actions.loadSample')}
               </Button>

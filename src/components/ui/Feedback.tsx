@@ -117,7 +117,7 @@ export function Progress({ value, label, className }: ProgressProps) {
         className="relative h-2.5 w-full overflow-hidden rounded-full bg-[var(--bg-muted)]"
       >
         <ProgressPrimitive.Indicator
-          className="h-full bg-gradient-to-r from-indigo-500 via-indigo-600 to-indigo-700 transition-transform duration-300 ease-out"
+          className="h-full bg-indigo-600 transition-transform duration-300 ease-out"
           style={{ transform: `translateX(-${100 - clamped}%)` }}
         />
       </ProgressPrimitive.Root>
@@ -146,7 +146,7 @@ export function EmptyState({ icon, title, description, action, className }: Empt
   return (
     <div
       className={cn(
-        'flex flex-col items-center justify-center rounded-2xl border border-dashed border-[var(--border-strong)] bg-gradient-to-b from-[var(--bg-surface)] to-[var(--bg-subtle)] px-6 py-14 text-center shadow-xs',
+        'flex flex-col items-center justify-center rounded-2xl border border-dashed border-[var(--border-strong)] bg-[var(--bg-surface)] px-6 py-14 text-center shadow-xs',
         className
       )}
     >

@@ -58,7 +58,8 @@ describe('Zod Boundary Schemas & Error Log', () => {
       updatedAt: Date.now(),
     });
     expect(parsed.language).toBe('en');
-    expect(parsed.aiProvider).toBe('gemini');
+    expect(parsed.aiProvider).toBe('none');
+    expect(parsed.aiApiKey).toBe('');
     expect(parsed.backupReminderDays).toBe(7);
   });
 

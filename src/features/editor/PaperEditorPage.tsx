@@ -1033,7 +1033,7 @@ function PaperEditorInner({ initialPaper }: { initialPaper: PaperRecord }) {
                   onClick={() => setActiveSet(code)}
                   className={`px-3.5 py-1 text-xs font-bold rounded-lg transition-all whitespace-nowrap shrink-0 cursor-pointer ${
                     activeSet === code
-                      ? 'bg-gradient-to-r from-indigo-600 to-indigo-700 text-white shadow-xs'
+                      ? 'bg-indigo-600 text-white shadow-xs'
                       : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                   }`}
                 >

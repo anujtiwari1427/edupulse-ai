@@ -15,6 +15,15 @@ Teachers upload textbooks and question banks, build or customize an exam bluepri
 
 ---
 
+## Create a paper from a file
+
+1. Open **Paper builder → Upload**. Take a clear photo of printed English text or choose a JPG, PNG, WebP, PDF, DOCX, EPUB, TXT or Markdown file up to 100 MB. Choose up to 30 consecutive PDF pages per import. An empty range reads the first ten pages or fewer.
+2. Correct the extracted text. Mixed mode turns simple English definitions into short questions and other sentences into blanks. For exact questions, enter one `question | answer` pair per line. Multiple choice needs at least four different answers and uses the other answers as distractors.
+3. Tap **Add questions**. Repeat for additional pages. Each import reviews up to 60,000 characters and creates up to 160 candidates. The initial section uses up to 50 questions. Adjust sections, subject and marks, then check the preview and answer key.
+4. Choose **Generate** to save a draft and open the editor. Review the questions and distractors before printing. Use **Library** to retain an entire textbook for later use.
+
+Direct import uses local rules and a bundled English OCR model. It requires no API key. Handwriting, diagrams, columns and equations may need manual transcription.
+
 ## Core Workflow
 
 1. **Upload (`/app/library`)**: Upload textbook or question bank files (`PDF`, `DOCX`, `EPUB`, `TXT`) with Web Worker extraction, scanned-page OCR (`tesseract.js` for `eng`, `hin`, `mar`), chapter boundary management, and local BM25 (`MiniSearch`) indexing.

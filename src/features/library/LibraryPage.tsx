@@ -9,7 +9,7 @@ import {
   Play,
   Plus,
   Search,
-  Sparkles,
+  Files,
   Trash2,
   Upload,
   X,
@@ -329,7 +329,7 @@ export function LibraryPage() {
             onClick={() => setChunkDrawerOpen(true)}
             leftIcon={<Search className="h-3.5 w-3.5" />}
           >
-            Search Textbook Chunks
+            Search books
           </Button>
           {books.length > 0 && (
             <Button
@@ -338,7 +338,7 @@ export function LibraryPage() {
                 setQuickGenBook(null);
                 setQuickGenOpen(true);
               }}
-              leftIcon={<Sparkles className="h-3.5 w-3.5 text-indigo-200" />}
+              leftIcon={<Files className="h-3.5 w-3.5 text-indigo-200" />}
             >
               Generate Paper from Chapters
             </Button>
@@ -476,7 +476,7 @@ export function LibraryPage() {
                 variant="outline"
                 loading={loadingSample}
                 onClick={() => void handleLoadSample()}
-                leftIcon={<Sparkles className="h-3.5 w-3.5" />}
+                leftIcon={<Files className="h-3.5 w-3.5" />}
               >
                 Load Sample Class 10 Library
               </Button>
@@ -762,7 +762,7 @@ export function LibraryPage() {
                   variant="outline"
                   loading={aiTagging}
                   onClick={() => void handleBulkAiTag()}
-                  leftIcon={<Sparkles className="h-3.5 w-3.5" />}
+                  leftIcon={<Files className="h-3.5 w-3.5" />}
                 >
                   AI Tag
                 </Button>
@@ -843,7 +843,7 @@ export function LibraryPage() {
       <Drawer
         open={chunkDrawerOpen}
         onOpenChange={setChunkDrawerOpen}
-        title="Search Indexed Textbook Chunks"
+        title="Search textbooks"
         description={`Offline BM25 search across ${chunks.length} indexed chunks.`}
       >
         <div className="space-y-4">

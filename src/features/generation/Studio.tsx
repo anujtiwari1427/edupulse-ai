@@ -1,10 +1,11 @@
-import { useMemo, useState, useSyncExternalStore, memo } from 'react';
+import { useRef, useMemo, useState, useSyncExternalStore, memo } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
   BookOpen,
   FileText,
   Settings,
   RefreshCw,
+  Maximize2,
   Menu,
   X,
   ArrowRight,
@@ -22,6 +23,7 @@ import { LibrarySource, Notes } from './ChapterInput';
 import type { Source } from './exercises';
 import type { PaperRecord } from '@/src/lib/zod-schemas';
 import { sha256Hex, normalizeQuestionText } from '@/src/lib/utils';
+import { Upload } from './Upload';
 import './studio.css';
 
 const Sheet = memo(function Sheet({ paper, answers }: { paper: PaperRecord; answers: boolean }) {
@@ -54,7 +56,8 @@ const Sheet = memo(function Sheet({ paper, answers }: { paper: PaperRecord; answ
           <h3>
             {sec.name}
             <span>
-              {sec.choiceRule.attemptCount} × {sec.marksPerQuestion} marks
+              {sec.choiceRule.attemptCount} × {sec.marksPerQuestion}{' '}
+              {sec.marksPerQuestion === 1 ? 'mark' : 'marks'}
             </span>
           </h3>
           {sec.questions.map((q, i) => (
@@ -111,8 +114,8 @@ function NumberField({
   );
 }
 
-const modes = ['Topics', 'Library', 'Notes'] as const;
-const defaults = topics('Mathematics', 10).slice(0, 3);
+const modes = ['Upload', 'Library', 'Notes', 'Topics'] as const;
+
 function subscribeLayout(update: () => void) {
   const media = window.matchMedia('(max-width: 800px)');
   media.addEventListener('change', update);
@@ -122,6 +125,8 @@ function compactLayout() {
   return window.matchMedia('(max-width: 800px)').matches;
 }
 export function Studio() {
+  const [expandedOpen, setExpandedOpen] = useState(false);
+  const expanded = useRef<HTMLDialogElement>(null);
   const compact = useSyncExternalStore(subscribeLayout, compactLayout);
   const [grade, setGrade] = useState(10);
   const [board, setBoard] = useState('CBSE');
@@ -131,8 +136,8 @@ export function Studio() {
   const [school, setSchool] = useState('');
   const [duration, time] = useState(60);
   const [seed, shuffle] = useState(0);
-  const [mode, selectMode] = useState<(typeof modes)[number]>('Topics');
-  const [sources, select] = useState<Source[]>(() => defaults.map((name) => ({ name })));
+  const [mode, selectMode] = useState<(typeof modes)[number]>('Upload');
+  const [sources, select] = useState<Source[]>([]);
   const [added, store] = useState<Source[]>([]);
   const [rows, plan] = useState(() => preset(board, grade, subject));
   const [answers, showKey] = useState(false);
@@ -184,25 +189,39 @@ export function Studio() {
     () => quickPaper({ grade, subject, board, sources, rows, seed }),
     [grade, subject, board, sources, rows, seed]
   );
-  const paper = useMemo(() => {
-    const bp = data.paper.blueprintSnapshot;
-    const name = title.trim() || 'Untitled assessment';
-    return {
-      ...data.paper,
+  const sample = useMemo(
+    () =>
+      quickPaper({
+        board,
+        grade,
+        subject,
+        sources: topics(subject, grade)
+          .slice(0, 3)
+          .map((name) => ({ name })),
+        rows: preset(board, grade, subject),
+        seed,
+      }).paper,
+    [board, grade, subject, seed]
+  );
+  const base = sources.length ? data.paper : sample;
+  const bp = base.blueprintSnapshot;
+  const name = title.trim() || 'Untitled assessment';
+  const paper = {
+    ...base,
+    title: name,
+    blueprintSnapshot: {
+      ...bp,
       title: name,
-      blueprintSnapshot: {
-        ...bp,
-        title: name,
-        header: {
-          ...bp.header,
-          subject: actual,
-          schoolName: school,
-          examTitle: name,
-          durationMinutes: duration,
-        },
+      header: {
+        ...bp.header,
+        subject: actual,
+        schoolName: school,
+        examTitle: name,
+        durationMinutes: duration,
       },
-    };
-  }, [data, title, school, duration, actual]);
+    },
+  };
+
   const total = rows.reduce((a, b) => a + b.count, 0);
   const marks = rows.reduce((a, b) => a + b.points * b.attempt, 0);
   const usable = total - data.missing;
@@ -219,13 +238,16 @@ export function Studio() {
     setBoard(nextBoard);
     setGrade(g);
     setSubject(sub);
-    plan(preset(nextBoard, g, sub));
-    time(60);
+    if (!sources.some((x) => x.items)) {
+      plan(preset(nextBoard, g, sub));
+      time(60);
+    }
     if (sub !== subject || g !== grade) {
       const pool = topics(sub, g);
-      select(pool.slice(0, 3).map((name) => ({ name })));
-      store([]);
-      selectMode(pool.length ? 'Topics' : 'Notes');
+      if (mode === 'Topics' && !sources.some((x) => x.items)) {
+        select(pool.slice(0, 3).map((name) => ({ name })));
+        if (!pool.length) selectMode('Notes');
+      } else select((prev) => prev.filter((x) => x.items));
     }
   }
   function add(input: Source[]) {
@@ -312,8 +334,8 @@ export function Studio() {
       <main className="wrap">
         <div className="intro">
           <div>
-            <h1>Create a question paper</h1>
-            <p>Choose chapters and set marks. Your paper stays on this device.</p>
+            <h1>New question paper</h1>
+            <p>Choose your source, set the marks and review the paper.</p>
           </div>
           <Link to="/app" className="secondary" aria-label="Open Workspace">
             <LayoutGrid />
@@ -329,10 +351,87 @@ export function Studio() {
             }}
           >
             <fieldset disabled={busy}>
-              <section className="box">
+              <section className="box sources">
                 <h2>
-                  <i>01</i>Exam details
+                  Source material {sources.length > 0 && <small>{sources.length} selected</small>}
                 </h2>
+                <div className="modes">
+                  {modes.map((m) => (
+                    <button
+                      type="button"
+                      aria-pressed={mode === m}
+                      key={m}
+                      onClick={() => {
+                        selectMode(m);
+                        if (m !== 'Topics') select((prev) => prev.filter((x) => x.items));
+                        else if (!sources.length)
+                          select(catalog.slice(0, 3).map((name) => ({ name })));
+                      }}
+                    >
+                      {m}
+                    </button>
+                  ))}
+                </div>
+                <div hidden={mode !== 'Upload'}>
+                  <Upload
+                    apply={(src) => {
+                      const baseName = src.name;
+                      let ordinal = 2;
+                      while (added.some((x) => x.name === src.name))
+                        src = { ...src, name: baseName + ' (' + ordinal++ + ')' };
+                      const combined = [
+                        ...sources.filter((x) => x.items && x.name !== src.name),
+                        src,
+                      ];
+                      const count = Math.min(
+                        50,
+                        new Set(combined.flatMap((x) => x.items!.map((q) => q.text.toLowerCase())))
+                          .size
+                      );
+                      add([src]);
+                      if (
+                        !sources.length ||
+                        data.missing ||
+                        (rows.length === 1 && rows[0]?.points === 1)
+                      )
+                        plan([{ count, attempt: count, points: 1 }]);
+                      showKey(false);
+                    }}
+                  />
+                </div>
+                {mode === 'Library' && <LibrarySource key={grade + subject} apply={add} />}
+                {mode === 'Notes' && <Notes key={grade + subject} apply={add} />}
+                {mode === 'Topics' && !catalog.length && (
+                  <p>Use Library or Notes to add chapters for this subject.</p>
+                )}
+                {mode === 'Topics' && catalog.length > 0 && (
+                  <p>Practice topics. For textbook-specific material, use Library or Notes.</p>
+                )}
+                <div className="chips">
+                  {chips.map((src) => {
+                    const active = sources.some((x) => x.name === src.name);
+                    return (
+                      <button
+                        key={src.name}
+                        aria-pressed={active}
+                        type="button"
+                        onClick={() =>
+                          select(
+                            active ? sources.filter((x) => x.name !== src.name) : [...sources, src]
+                          )
+                        }
+                      >
+                        {active ? <Check /> : <Plus />}
+                        {src.name}
+                        {src.items ? ' (' + src.items.length + ')' : ''}
+                      </button>
+                    );
+                  })}
+                </div>
+                {added.length > 0 && <p>Select or deselect sources above. Save before leaving.</p>}
+              </section>
+              <section className="box">
+                <h2>Exam details</h2>
                 <div className="fields">
                   <label>
                     Board
@@ -403,66 +502,9 @@ export function Studio() {
                   />
                 </details>
               </section>
-              <section className="box sources">
-                <h2>
-                  <i>02</i>Chapters <small>{sources.length} selected</small>
-                </h2>
-                <div className="modes">
-                  {modes.map((m) => (
-                    <button
-                      type="button"
-                      aria-pressed={mode === m}
-                      key={m}
-                      onClick={() => {
-                        selectMode(m);
-                        if (m !== 'Topics') select((prev) => prev.filter((x) => x.items));
-                        else if (!sources.length)
-                          select(catalog.slice(0, 3).map((name) => ({ name })));
-                      }}
-                    >
-                      {m}
-                    </button>
-                  ))}
-                </div>
-                {mode === 'Library' && <LibrarySource key={grade + subject} apply={add} />}
-                {mode === 'Notes' && <Notes key={grade + subject} apply={add} />}
-                {mode === 'Topics' && !catalog.length && (
-                  <p>Use Library or Notes to add chapters for this subject.</p>
-                )}
-                {mode === 'Topics' && catalog.length > 0 && (
-                  <p>Practice topics. For textbook-specific material, use Library or Notes.</p>
-                )}
-                <div className="chips">
-                  {chips.map((src) => {
-                    const active = sources.some((x) => x.name === src.name);
-                    return (
-                      <button
-                        key={src.name}
-                        aria-pressed={active}
-                        type="button"
-                        onClick={() =>
-                          select(
-                            active ? sources.filter((x) => x.name !== src.name) : [...sources, src]
-                          )
-                        }
-                      >
-                        {active ? <Check /> : <Plus />}
-                        {src.name}
-                        {src.items ? ' (' + src.items.length + ')' : ''}
-                      </button>
-                    );
-                  })}
-                </div>
-                {added.length > 0 && (
-                  <p>
-                    Added chapters stay here until you change class, subject or leave this page.
-                    Save the paper before leaving.
-                  </p>
-                )}
-              </section>
               <section className="box pattern">
                 <h2>
-                  <i>03</i>Paper pattern <small>{marks} marks</small>
+                  Paper pattern <small>{marks} marks</small>
                 </h2>
                 <div className="presets">
                   <button
@@ -561,7 +603,7 @@ export function Studio() {
                   </button>
                 </div>
                 {notice && <p role="status">{notice}</p>}
-                {!!data.missing && (
+                {!!sources.length && !!data.missing && (
                   <p role="alert">
                     Available {usable} of {total}. Add more material or reduce question counts.
                   </p>
@@ -596,7 +638,7 @@ export function Studio() {
           </form>
           <section className="preview box">
             <div className="bar">
-              <h2>Preview</h2>
+              <h2>{sources.length ? 'Live preview' : 'Sample paper'}</h2>
               <button
                 className="tool"
                 title="New variation"
@@ -605,6 +647,36 @@ export function Studio() {
               >
                 <RefreshCw />
               </button>
+              <button
+                className="tool"
+                aria-label="Expand preview"
+                title="Expand preview"
+                disabled={!paper.sections.length}
+                onClick={() => {
+                  setExpandedOpen(true);
+                  expanded.current?.showModal();
+                }}
+              >
+                <Maximize2 />
+              </button>
+              <dialog
+                onClose={() => setExpandedOpen(false)}
+                ref={expanded}
+                aria-label="Expanded preview"
+              >
+                <div className="proofBar">
+                  <b>{answers ? 'Answer key' : 'Question paper'}</b>
+
+                  <button
+                    className="tool"
+                    aria-label="Close preview"
+                    onClick={() => expanded.current?.close()}
+                  >
+                    <X />
+                  </button>
+                </div>
+                {expandedOpen && <Sheet paper={paper} answers={answers} />}
+              </dialog>
             </div>
             <div className="tabs">
               {[false, true].map((v) => (
@@ -614,15 +686,25 @@ export function Studio() {
               ))}
             </div>
             <div className="canvas" tabIndex={0}>
-              {!!data.missing && (
+              {!!sources.length && !!data.missing && (
                 <p role="status">
                   Partial preview · {usable} of {total} questions. Add chapters or edit the pattern.
                 </p>
               )}
-              {(!compact || mobile) && !!usable && <Sheet paper={paper} answers={answers} />}
+              {(!compact || mobile) &&
+                (!!usable || (!sources.length && !!paper.sections.length)) && (
+                  <Sheet paper={paper} answers={answers} />
+                )}
             </div>
             <footer>
-              {usable} questions · {paper.blueprintSnapshot.totalMarks} marks · {duration} min
+              {sources.length
+                ? usable +
+                  ' questions · ' +
+                  paper.blueprintSnapshot.totalMarks +
+                  ' marks · ' +
+                  duration +
+                  ' min'
+                : 'This sample will be replaced when you add your material.'}
             </footer>
           </section>
         </div>
@@ -646,9 +728,11 @@ export function Studio() {
           <button className="generate" form="builder" disabled={!enabled}>
             {busy
               ? 'Saving…'
-              : data.missing
-                ? usable + ' of ' + total + ' ready'
-                : 'Generate · ' + marks + ' marks'}
+              : !sources.length
+                ? 'Select a source'
+                : data.missing
+                  ? usable + ' of ' + total + ' ready'
+                  : 'Generate · ' + marks + ' marks'}
           </button>
         </div>
       </main>

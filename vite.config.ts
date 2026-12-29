@@ -20,12 +20,12 @@ export default defineConfig(() => {
         ],
         manifest: {
           id: '/',
-          name: 'EduPulse AI',
+          name: 'EduPulse',
           short_name: 'EduPulse',
           description:
             'Local-first question paper studio for Indian school teachers (CBSE, ICSE, Maharashtra Board).',
-          theme_color: '#194e41',
-          background_color: '#fafaf9',
+          theme_color: '#152438',
+          background_color: '#f4f6f9',
           display: 'standalone',
           start_url: '/',
           scope: '/',
