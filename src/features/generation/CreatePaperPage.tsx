@@ -187,9 +187,15 @@ export function CreatePaperPage() {
 
   const aiEnabled = settings ? isAIConfigured(settings) : false;
 
+  const scope = React.useMemo(() => {
+    const matches = (item: {bookId?: string; chapterId?: string}) =>
+      (!selectedBookIds.length || selectedBookIds.includes(item.bookId ?? '')) &&
+      (!selectedChapterIds.length || selectedChapterIds.includes(item.chapterId ?? ''));
+    return {questions:questions.filter(matches), chunks:chunks.filter(matches)};
+  }, [questions, chunks, selectedBookIds, selectedChapterIds]);
   const tokenEstimate = React.useMemo(
-    () => estimateGenerationTokens(effectiveBlueprint, questions, chunks, chapters, aiEnabled),
-    [effectiveBlueprint, questions, chunks, chapters, aiEnabled]
+    () => estimateGenerationTokens(effectiveBlueprint, scope.questions, scope.chunks, chapters, aiEnabled),
+    [effectiveBlueprint, scope, chapters, aiEnabled]
   );
 
   const handleLoadSample = async () => {
@@ -226,6 +232,8 @@ export function CreatePaperPage() {
       const savedBlueprint = await repository.papersRepo.saveBlueprint(effectiveBlueprint);
       const genResult = await generateQuestionPaperJob(savedBlueprint, {
         title: effectiveBlueprint.title,
+        bookIds: selectedBookIds,
+        chapterIds: selectedChapterIds,
         onJobCreated: (id) => setActiveJobId(id),
         onProgress: (upd) => setProgress(upd),
       });
@@ -242,17 +250,6 @@ export function CreatePaperPage() {
       setActiveJobId(null);
     }
   };
-
-  const scopedQuestionCount = React.useMemo(() => {
-    if (selectedChapterIds.length === 0 && selectedBookIds.length === 0) return questions.length;
-    const bookSet = new Set(selectedBookIds);
-    const chSet = new Set(selectedChapterIds);
-    return questions.filter((q) => {
-      if (chSet.size > 0 && q.chapterId) return chSet.has(q.chapterId);
-      if (bookSet.size > 0 && q.bookId) return bookSet.has(q.bookId);
-      return chSet.size === 0 && bookSet.size === 0;
-    }).length;
-  }, [questions, selectedBookIds, selectedChapterIds]);
 
   return (
     <div className="space-y-6">
@@ -365,6 +362,7 @@ export function CreatePaperPage() {
                       key={book.id}
                       checked={selectedBookIds.includes(book.id)}
                       onCheckedChange={(checked) => {
+                        setSelectedChapterIds([]);
                         setSelectedBookIds((prev) =>
                           checked ? [...prev, book.id] : prev.filter((id) => id !== book.id)
                         );
@@ -408,10 +406,10 @@ export function CreatePaperPage() {
             <CardContent className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
               <MetaLine
                 items={[
-                  `${books.length} source(s)`,
+                  `${selectedBookIds.length || books.length} source(s)`,
                   `${scopedChapters.length} chapter(s)`,
-                  `${scopedQuestionCount} matching bank question(s)`,
-                  `${chunks.length} indexed chunk(s)`,
+                  `${scope.questions.length} matching bank question(s)`,
+                  `${scope.chunks.length} indexed chunk(s)`,
                 ]}
               />
               <Button

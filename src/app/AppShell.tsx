@@ -14,12 +14,10 @@ import {
   Monitor,
   Moon,
   PanelLeftClose,
-  PanelLeftOpen,
   Plus,
   Search,
   Settings,
   ShieldCheck,
-  Sparkles,
   Sun,
   X,
 } from 'lucide-react';
@@ -31,7 +29,6 @@ import type { LanguageCode, ThemePreference } from '@/src/lib/zod-schemas';
 import { ensureBuiltInTemplatesSeeded, repository } from '@/src/features/storage/repository';
 import { loadSampleClass10Library } from '@/src/features/storage/sample-data';
 import {
-  Badge,
   Breadcrumbs,
   Button,
   CommandPalette,
@@ -100,7 +97,7 @@ export function AppShell() {
           description: 'Loaded NCERT sample chapters, 10 questions, and 1 unit test draft.',
           variant: 'success',
         });
-      } else if (!settings.onboardingCompleted) {
+      } else if (!settings.onboardingCompleted && location.pathname === '/app') {
         setOnboardingOpen(true);
       }
     }
@@ -172,7 +169,7 @@ export function AppShell() {
               />
               <div className="flex flex-col">
                 <span className="leading-tight font-extrabold tracking-tight">EduPulse AI</span>
-                <span className="text-[10px] font-medium text-[var(--text-muted)] tracking-wider uppercase">Studio v2.0</span>
+                <span className="text-[10px] font-medium text-[var(--text-muted)] tracking-wider uppercase">Question papers</span>
               </div>
             </Link>
           ) : (
@@ -248,10 +245,10 @@ export function AppShell() {
             <div className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-2.5 shadow-xs">
               <div className="flex items-center gap-2 text-xs font-semibold text-[var(--text-primary)]">
                 <ShieldCheck className="h-4 w-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
-                <span>100% Offline Privacy</span>
+                <span>Stored on this device</span>
               </div>
               <p className="mt-1 text-[11px] text-[var(--text-secondary)] leading-relaxed">
-                IndexedDB storage · Zero cloud telemetry
+                Back up your papers in Settings.
               </p>
             </div>
           </div>
