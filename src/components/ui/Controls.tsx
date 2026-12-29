@@ -6,6 +6,7 @@ import { Check } from 'lucide-react';
 import { cn } from '@/src/lib/utils';
 
 export interface CheckboxProps {
+  'aria-label'?: string;
   checked: boolean;
   onCheckedChange: (checked: boolean) => void;
   label?: string;
@@ -15,6 +16,7 @@ export interface CheckboxProps {
 }
 
 export function Checkbox({
+  'aria-label': ariaLabel,
   checked,
   onCheckedChange,
   label,
@@ -25,11 +27,12 @@ export function Checkbox({
   return (
     <label className="flex items-start gap-2.5 cursor-pointer select-none min-h-[40px] py-1">
       <CheckboxPrimitive.Root
+        aria-label={ariaLabel}
         id={id}
         checked={checked}
         onCheckedChange={(v) => onCheckedChange(v === true)}
         disabled={disabled}
-        className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded border border-[var(--border-strong)] bg-[var(--bg-surface)] data-[state=checked]:border-[#4338ca] data-[state=checked]:bg-[#4338ca] text-white disabled:opacity-50"
+        className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded border border-[var(--border-strong)] bg-[var(--bg-surface)] data-[state=checked]:border-[#194e41] data-[state=checked]:bg-[#194e41] text-white disabled:opacity-50"
       >
         <CheckboxPrimitive.Indicator>
           <Check className="h-3.5 w-3.5" strokeWidth={2.5} />
@@ -82,9 +85,9 @@ export function RadioGroup({
         >
           <RadioGroupPrimitive.Item
             value={opt.value}
-            className="mt-0.5 h-4 w-4 shrink-0 rounded-full border border-[var(--border-strong)] bg-[var(--bg-surface)] data-[state=checked]:border-[#4338ca] flex items-center justify-center"
+            className="mt-0.5 h-4 w-4 shrink-0 rounded-full border border-[var(--border-strong)] bg-[var(--bg-surface)] data-[state=checked]:border-[#194e41] flex items-center justify-center"
           >
-            <RadioGroupPrimitive.Indicator className="h-2 w-2 rounded-full bg-[#4338ca]" />
+            <RadioGroupPrimitive.Indicator className="h-2 w-2 rounded-full bg-[#194e41]" />
           </RadioGroupPrimitive.Item>
           <span className="min-w-0">
             <span className="block text-sm font-medium text-[var(--text-primary)]">
@@ -125,7 +128,7 @@ export function Switch({ checked, onCheckedChange, label, description, disabled 
         checked={checked}
         onCheckedChange={onCheckedChange}
         disabled={disabled}
-        className="relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full border border-transparent bg-[var(--bg-muted)] transition-colors data-[state=checked]:bg-[#4338ca] disabled:opacity-50"
+        className="relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full border border-transparent bg-[var(--bg-muted)] transition-colors data-[state=checked]:bg-[#194e41] disabled:opacity-50"
       >
         <SwitchPrimitive.Thumb className="pointer-events-none block h-5 w-5 translate-x-0.5 rounded-full bg-white shadow-xs transition-transform data-[state=checked]:translate-x-5" />
       </SwitchPrimitive.Root>
@@ -172,9 +175,9 @@ export function Slider({
         className="relative flex h-5 w-full touch-none select-none items-center"
       >
         <SliderPrimitive.Track className="relative h-1.5 w-full grow overflow-hidden rounded-full bg-[var(--bg-muted)]">
-          <SliderPrimitive.Range className="absolute h-full bg-[#4338ca]" />
+          <SliderPrimitive.Range className="absolute h-full bg-[#194e41]" />
         </SliderPrimitive.Track>
-        <SliderPrimitive.Thumb className="block h-4 w-4 rounded-full border border-[#4338ca] bg-[var(--bg-surface)] shadow-xs transition-colors hover:bg-[var(--brand-50)]" />
+        <SliderPrimitive.Thumb className="block h-4 w-4 rounded-full border border-[#194e41] bg-[var(--bg-surface)] shadow-xs transition-colors hover:bg-[var(--brand-50)]" />
       </SliderPrimitive.Root>
     </div>
   );

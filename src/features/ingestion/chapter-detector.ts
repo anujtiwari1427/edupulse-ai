@@ -130,7 +130,6 @@ export function extractChaptersFromTOC(pages: ExtractedPage[]): DetectedChapter[
       // 1. Single line match: "1. Historiography : Development in the West ....... 1"
       const singleMatch = line.match(singleLineRegex);
       if (singleMatch) {
-        const parsedOrder = parseDevanagariOrArabicNumber(singleMatch[1]!) ?? sequentialOrder;
         let title = cleanHeadingTitle(singleMatch[2]!);
         const pageNum = parseDevanagariOrArabicNumber(singleMatch[3]!);
 
@@ -159,7 +158,6 @@ export function extractChaptersFromTOC(pages: ExtractedPage[]): DetectedChapter[
         const nextLine = lines[i + 1]!;
         const pageMatch = nextLine.match(pageOnlyRegex);
         if (pageMatch) {
-          const parsedOrder = parseDevanagariOrArabicNumber(headMatch[1]!) ?? sequentialOrder;
           let title = cleanHeadingTitle(headMatch[2]!);
           const pageNum = parseDevanagariOrArabicNumber(pageMatch[1]!);
 

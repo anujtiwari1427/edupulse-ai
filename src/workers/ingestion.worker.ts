@@ -63,7 +63,7 @@ function extractStructuredPageText(content: { items: any[] }): string {
     if (!str && !item.hasEOL) continue;
 
     const currentY = Array.isArray(item.transform) ? item.transform[5] : undefined;
-    const fontHeight =
+    const fontHeight: number =
       typeof item.height === 'number' && item.height > 0 ? item.height : (lastHeight ?? 10);
 
     const yDelta = lastY !== null && currentY !== undefined ? Math.abs(currentY - lastY) : 0;

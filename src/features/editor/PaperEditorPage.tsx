@@ -416,7 +416,7 @@ function PaperEditorInner({ initialPaper }: { initialPaper: PaperRecord }) {
             <MetaLine
               className="mt-1"
               items={[
-                paper.blueprintSnapshot.header.board,
+                paper.blueprintSnapshot.header.boardLabel || paper.blueprintSnapshot.header.board,
                 `Class ${paper.blueprintSnapshot.header.classLevel}`,
                 paper.blueprintSnapshot.header.subject,
                 `${marksSummary.actualMarks} / ${marksSummary.targetMarks} Marks`,
@@ -1096,7 +1096,7 @@ function PaperEditorInner({ initialPaper }: { initialPaper: PaperRecord }) {
               )}
               <div className="flex flex-wrap items-center justify-between gap-2 text-xs pt-2 font-medium">
                 <span>
-                  {paper.blueprintSnapshot.header.board} · Class{' '}
+                  {paper.blueprintSnapshot.header.boardLabel || paper.blueprintSnapshot.header.board} · Class{' '}
                   {paper.blueprintSnapshot.header.classLevel} ·{' '}
                   {paper.blueprintSnapshot.header.subject}
                   {paper.blueprintSnapshot.header.examDate

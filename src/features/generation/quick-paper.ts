@@ -1,197 +1,237 @@
 import { createBlankBlueprint } from '../blueprint/blueprint-engine';
-import { generateParallelSets } from './paper-engine';
+import { generateParallelSets } from './parallel-sets';
 import { generateId } from '@/src/lib/utils';
-import type { PaperRecord, PaperSection, BoardType } from '@/src/lib/zod-schemas';
-
-export const subjects = ['Mathematics', 'Science', 'English'] as const;
-export const patterns = ['Multiple choice', 'Short answer', 'Long answer'];
-export const marks = [1, 2, 5];
+import type { PaperRecord, PaperSection, PaperQuestion } from '@/src/lib/zod-schemas';
+import { pool, type Source } from './exercises';
+export type Row = { count: number; points: number; attempt: number };
 export interface Setup {
-  subject: (typeof subjects)[number];
   grade: number;
-  board: BoardType;
-  title: string;
-  school: string;
-  duration: number;
-  counts: number[];
+  subject: string;
+  board: string;
   seed: number;
+  rows: Row[];
+  sources: Source[];
+}
+export const boards = [
+  'CBSE',
+  'ICSE',
+  'Maharashtra',
+  'Andhra Pradesh',
+  'Arunachal Pradesh',
+  'Assam',
+  'Bihar',
+  'Chhattisgarh',
+  'Goa',
+  'Gujarat',
+  'Haryana',
+  'Himachal Pradesh',
+  'Jharkhand',
+  'Karnataka',
+  'Kerala',
+  'Madhya Pradesh',
+  'Manipur',
+  'Meghalaya',
+  'Mizoram',
+  'Nagaland',
+  'Odisha',
+  'Punjab',
+  'Rajasthan',
+  'Sikkim',
+  'Tamil Nadu',
+  'Telangana',
+  'Tripura',
+  'Uttar Pradesh',
+  'Uttarakhand',
+  'West Bengal',
+  'Jammu and Kashmir',
+  'Delhi',
+  'Other',
+];
+export function preset(board: string, grade: number, subject: string, full = false): Row[] {
+  const math = subject === 'Mathematics';
+  const group = board === 'CBSE' ? 0 : board === 'ICSE' ? 1 : 2;
+  let plan =
+    grade <= 3
+      ? [
+          [4, 1],
+          [2, 2],
+        ]
+      : math
+        ? [
+            [5, 1],
+            [5, 2],
+            [1, 5],
+          ]
+        : [
+            [4, 1],
+            [2, 2],
+          ];
+  if (group === 1)
+    plan =
+      math && grade > 3
+        ? [
+            [5, 1],
+            [5, 3, 3],
+            [2, 3],
+          ]
+        : [
+            [3, 1],
+            [3, 2, 2],
+          ];
+  if (group === 2)
+    plan =
+      math && grade > 3
+        ? [
+            [4, 1],
+            [4, 2],
+            [3, 4, 2],
+          ]
+        : [
+            [2, 1],
+            [4, 2, 3],
+          ];
+  // Marks-only practice layouts. See CBSE 2025–26 Class X Maths Standard SQP
+  // and CISCE 2026 ICSE Mathematics specimen. No claim of official equivalence.
+  if (full && math && grade === 10)
+    plan =
+      group === 0
+        ? [
+            [20, 1],
+            [5, 2],
+            [6, 3],
+            [4, 5],
+            [3, 4],
+          ]
+        : group === 1
+          ? [
+              [8, 5],
+              [7, 10, 4],
+            ]
+          : [
+              [8, 1],
+              [6, 2],
+              [4, 3],
+              [2, 4],
+            ];
+  return plan.map(([count, points, attempt]) => ({
+    count: count!,
+    points: points!,
+    attempt: attempt ?? count!,
+  }));
 }
 
-const verbs = [
-  ['write', 'writes', 'wrote', 'written', 'a poem'],
-  ['draw', 'draws', 'drew', 'drawn', 'a map'],
-  ['make', 'makes', 'made', 'made', 'a kite'],
-  ['take', 'takes', 'took', 'taken', 'a photograph'],
-  ['buy', 'buys', 'bought', 'bought', 'a notebook'],
-  ['build', 'builds', 'built', 'built', 'a model'],
-  ['choose', 'chooses', 'chose', 'chosen', 'a book'],
-  ['sing', 'sings', 'sang', 'sung', 'a song'],
-  ['eat', 'eats', 'ate', 'eaten', 'an apple'],
-  ['bring', 'brings', 'brought', 'brought', 'a gift'],
-] as const;
-const names = ['Mira', 'Dev', 'Asha', 'Anil', 'Sara', 'Rahul', 'Riya', 'Aman', 'Kabir', 'Tara'];
-
-function exercise(s: Setup, k: number, i: number) {
-  const n = 2 + i + 3 * k + (s.seed % 17),
-    b = 3 + ((i + s.seed) % 5);
-  function choice(text: string, value: number | string, others: (number | string)[]) {
-    const answer = String(value),
-      options = others.map(String);
-    options.splice((i * 3 + s.seed + 1) % 4, 0, answer);
-    return { text, answer, options };
-  }
-  if (s.subject === 'English') {
-    const [base, present, past, part, obj] = verbs[(i + s.seed + k * 3) % 10]!;
-    const name = names[(i + s.seed * 3) % 10]!;
-    if (k === 0)
-      return choice(`Every Friday, ${name} ___ ${obj}. Choose the correct verb.`, present, [
-        base,
-        past,
-        'is ' + base,
-      ]);
-    if (k === 1)
-      return {
-        text: `Rewrite “${name} ${present} ${obj}” in the simple past and the simple future.`,
-        answer: `${name} ${past} ${obj}. ${name} will ${base} ${obj}.`,
-      };
-    return {
-      text: `Change “${name} ${past} ${obj}” to the passive voice. Explain the new subject, tense, auxiliary and verb form.`,
-      answer: `${obj[0]!.toUpperCase() + obj.slice(1)} was ${part} by ${name}. The object becomes the subject. The simple past is retained using the singular auxiliary “was” and the past participle “${part}”.`,
-    };
-  }
-  if (s.subject === 'Science') {
-    if (k === 0)
-      return choice(`A cyclist covers ${n * b} m in ${b} s. What is the average speed in m/s?`, n, [
-        n + 1,
-        n * b,
-        n + 3,
-      ]);
-    if (k === 1)
-      return {
-        text: `A pump moves ${n * b} L of water in ${b} minutes. Find its flow rate and the volume moved in 10 minutes at this rate.`,
-        answer: `Rate = ${n * b} / ${b} = ${n} L/min. Volume = ${n * 10} L.`,
-      };
-    return {
-      text: `A train travels ${n * b} km in ${b} hours, stops for 30 minutes and travels another ${n * 2} km in 2 hours. Calculate the average speed including the stop and explain how the stop affects it.`,
-      answer: `Total distance = ${n * (b + 2)} km. Time = ${b + 2.5} h. Average speed = ${((n * (b + 2)) / (b + 2.5)).toFixed(2)} km/h (rounded). Without the stop it is ${n} km/h. The stop increases time without adding distance.`,
-    };
-  }
-  if (k === 0) {
-    if (i === 2 && s.grade >= 9)
-      return choice(`What is the slope of the line y = ${b}x + ${n + 10}?`, b, [-b, n + 10, 0]);
-    if (i % 5 === 3)
-      return choice(`Find the mean of ${n - 2}, ${n}, and ${n + 2}.`, n, [n - 2, n + 2, 3 * n]);
-    if (i % 5 === 4)
-      return choice(`A square has area ${n * n} cm². What is its perimeter in cm?`, 4 * n, [
-        n,
-        2 * n,
-        n * n + 1,
-      ]);
-    if (s.grade === 10 && i % 2 === 0)
-      return choice(`If ${n} is a zero of p(x) = x² − ${n + b}x + k, find k.`, n * b, [
-        n * b + 1,
-        -n * b,
-        n + b,
-      ]);
-    return choice(`Solve for x if ${b}x + ${n} = ${n * b + n}.`, n, [n + 2, n - 1, n + 1]);
-  }
-  if (k === 1) {
-    if (i === 1)
-      return {
-        text: `The angles of a triangle are x, 2x and ${b}x. Find the angles and explain your calculation.`,
-        answer: `The sum is 180 degrees. x = 180/${3 + b}, so the angles in degrees are 180/${3 + b}, 360/${3 + b} and ${180 * b}/${3 + b}.`,
-      };
-    if (i % 5 === 2)
-      return {
-        text: `A shirt priced at Rs ${100 * n} is discounted by ${5 * b}%. Find the discount and selling price.`,
-        answer: `Discount = Rs ${n * 5 * b}. Selling price = Rs ${n * (100 - 5 * b)}.`,
-      };
-    if (i % 5 === 3)
-      return {
-        text: `A bag contains ${n} blue and ${b} red balls. Find the probabilities of drawing each colour at random.`,
-        answer: `Blue: ${n}/${n + b}. Red: ${b}/${n + b}.`,
-      };
-    if (i % 5 === 4)
-      return {
-        text: `Find the area of a circle of radius ${7 * n} cm. Use pi = 22/7.`,
-        answer: `Area = pi × radius² = ${154 * n * n} square cm.`,
-      };
-    if (s.grade >= 9)
-      return {
-        text: `Factorise x² + ${n + b}x + ${n * b} by splitting the middle term.`,
-        answer: `x² + ${n}x + ${b}x + ${n * b} = (x + ${n})(x + ${b}).`,
-      };
-    return {
-      text: `Solve ${b}(x − ${n}) = ${n * b}. Show your working.`,
-      answer: `Divide by ${b} to obtain x − ${n} = ${n}. Hence x = ${n * 2}.`,
-    };
-  }
-  return {
-    text: `A rectangular garden has perimeter ${4 * n + 2 * b} m. Its length exceeds its width by ${b} m. Form an equation, find both dimensions and calculate the cost of planting grass at Rs 12 per square metre.`,
-    answer: `Let width be w. Then 2(w + w + ${b}) = ${4 * n + 2 * b}. Width = ${n} m, length = ${n + b} m. Area = ${n * (n + b)} square metres. Cost = Rs ${12 * n * (n + b)}.`,
-  };
-}
-
-export function quickPaper(s: Setup): PaperRecord {
+export function quickPaper(s: Setup) {
   const bp = createBlankBlueprint({
-    schoolName: s.school,
-    board: s.board,
+    board:
+      s.board === 'CBSE'
+        ? 'CBSE'
+        : s.board === 'ICSE'
+          ? 'ICSE'
+          : s.board === 'Maharashtra'
+            ? 'MAHARASHTRA'
+            : 'OTHER',
     classLevel: s.grade,
     subject: s.subject,
   });
-  bp.title = s.title.trim() || 'Unit Test';
-  bp.header.examTitle = bp.title;
-  bp.header.durationMinutes = s.duration;
-  bp.totalMarks = s.counts.reduce((sum, c, i) => sum + c * marks[i]!, 0);
-  bp.sections = patterns
-    .map((name, i) => ({
-      ...bp.sections[Math.min(i, 1)]!,
-      id: generateId('sec'),
-      name,
-      sourceMode: 'bank_only' as const,
-      questionType: (['mcq', 'short', 'long'] as const)[i]!,
-      count: s.counts[i]!,
-      marksPerQuestion: marks[i]!,
-    }))
-    .filter((sec) => sec.count);
-  const sections: PaperSection[] = bp.sections.map((sec, index) => {
-    const k = patterns.indexOf(sec.name);
-    sec.name = 'Section ' + String.fromCharCode(65 + index) + ' — ' + sec.name;
-    return {
-      id: sec.id,
-      name: sec.name,
-      marksPerQuestion: sec.marksPerQuestion,
-      choiceRule: sec.choiceRule,
-      questions: Array.from({ length: sec.count }, (_, i) => {
-        const item = exercise(s, k, i);
-        return {
-          ...item,
-          id: generateId('q'),
-          paperQuestionId: generateId('pq'),
-          order: i,
-          type: sec.questionType,
-          marks: sec.marksPerQuestion,
-          difficulty: (['easy', 'medium', 'hard'] as const)[k]!,
-          bloom: k === 2 ? 'analyze' : 'apply',
-          topic: s.subject,
-          origin: 'manual',
-          language: 'en',
-          hash: item.text,
-          createdAt: bp.createdAt,
-          updatedAt: bp.createdAt,
-        };
-      }),
+  bp.header.boardLabel = s.board === 'ICSE' && s.grade > 10 ? 'ISC' : s.board;
+  bp.language = s.subject === 'Marathi' ? 'mr' : s.subject === 'Hindi' ? 'hi' : 'en';
+  bp.header.generalInstructions = [
+    'Answer all questions unless a section gives a choice.',
+    'Show your working where applicable.',
+  ];
+  const sources = s.sources.map((src) => pool(src, s.subject, s.grade, s.seed));
+  const seen = new Set<string>();
+  let turn = 0,
+    missing = 0;
+  const sections: PaperSection[] = [];
+  const defaults = bp.sections;
+  bp.sections = [];
+  bp.totalMarks = 0;
+  for (const row of s.rows) {
+    const questions: PaperQuestion[] = [];
+    let exhausted = 0;
+    while (questions.length < row.count && exhausted < sources.length) {
+      const pos = turn++ % sources.length;
+      const item = sources[pos]!(row.points);
+      if (!item) {
+        exhausted++;
+        continue;
+      }
+      exhausted = 0;
+      const identity = item.text.toLowerCase().replace(/\s+/g, ' ').trim();
+      if (seen.has(identity)) continue;
+      seen.add(identity);
+      // Vary placement across chapters that each start with their first item.
+      if (item.options && !s.sources[pos]!.items) {
+        const rotation = (turn + Math.floor(turn / 3) + s.seed) % 4;
+        item.options = [...item.options.slice(rotation), ...item.options.slice(0, rotation)];
+      }
+      const type = item.options
+        ? 'mcq'
+        : item.text.includes('____')
+          ? 'fill_blank'
+          : row.points >= 4
+            ? 'long'
+            : 'short';
+      questions.push({
+        ...item,
+        id: generateId('q'),
+        paperQuestionId: generateId('pq'),
+        type,
+        topic: s.sources[pos]!.name,
+        language: bp.language,
+        order: questions.length,
+        marks: row.points,
+        answer: item.answer,
+        origin: item.bookId ? 'bank' : 'manual',
+        hash: item.text,
+        createdAt: bp.createdAt,
+        updatedAt: bp.updatedAt,
+        difficulty: row.points > 3 ? 'hard' : row.points > 1 ? 'medium' : 'easy',
+        bloom: s.subject === 'Mathematics' ? 'apply' : 'remember',
+      });
+    }
+    missing += row.count - questions.length;
+    if (!questions.length) continue;
+    const id = generateId('sec');
+    const attempt = Math.min(row.attempt, questions.length);
+    const choice = attempt < questions.length;
+    const choiceRule = {
+      enabled: choice,
+      attemptCount: attempt,
+      totalCount: questions.length,
+      internalChoiceCount: 0,
     };
-  });
-  return {
+    const instructions = choice
+      ? 'Attempt any ' + attempt + ' of ' + questions.length + '.'
+      : 'Attempt all questions.';
+    const name =
+      'Section ' + String.fromCharCode(65 + sections.length) + (choice ? ' · Any ' + attempt : '');
+    sections.push({ id, name, choiceRule, instructions, questions, marksPerQuestion: row.points });
+    bp.totalMarks += attempt * row.points;
+    bp.sections.push({
+      ...defaults[1]!,
+      id,
+      name,
+      instructions,
+      count: questions.length,
+      marksPerQuestion: row.points,
+      questionType: questions[0]!.type,
+      choiceRule,
+      sourceMode: 'bank_only',
+      chapterIds: s.sources.flatMap((src) => (src.id ? [src.id] : [])),
+    });
+  }
+  const paper: PaperRecord = {
     id: generateId('paper'),
     title: bp.title,
     blueprintSnapshot: bp,
     sections,
     sets: generateParallelSets(sections),
     status: 'draft',
-    language: 'en',
+    language: bp.language,
     createdAt: bp.createdAt,
-    updatedAt: bp.createdAt,
+    updatedAt: bp.updatedAt,
   };
+  return { paper, missing };
 }

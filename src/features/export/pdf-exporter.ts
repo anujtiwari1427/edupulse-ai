@@ -410,7 +410,7 @@ async function drawPaperHeaderBox(
   cursor.y -= 4;
   cursor.ensureSpace(22);
 
-  const leftMeta = `${header.board}  |  Class ${header.classLevel}  |  ${header.subject}${
+  const leftMeta = `${header.boardLabel || header.board}  |  Class ${header.classLevel}  |  ${header.subject}${
     header.examDate ? `  |  Date: ${header.examDate}` : ''
   }`;
   const rightMeta = `SET ${setCode}  |  Time: ${header.durationMinutes} min  |  Max Marks: ${totalMarks}`;
@@ -441,7 +441,7 @@ export async function exportPaperPdfBytes(
 
   doc.setTitle(`${paper.title} - Set ${setCode}`);
   doc.setSubject(
-    `${paper.blueprintSnapshot.header.board} Class ${paper.blueprintSnapshot.header.classLevel} ${paper.blueprintSnapshot.header.subject}`
+    `${paper.blueprintSnapshot.header.boardLabel || paper.blueprintSnapshot.header.board} Class ${paper.blueprintSnapshot.header.classLevel} ${paper.blueprintSnapshot.header.subject}`
   );
   doc.setCreator('EduPulse AI (Local-First)');
 

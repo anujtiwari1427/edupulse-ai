@@ -20,7 +20,6 @@ import { repository } from '@/src/features/storage/repository';
 import { loadSampleClass10Library } from '@/src/features/storage/sample-data';
 import {
   cancelIngestionJob,
-  isJobRunningInMemory,
   pauseOrphanedRunningJobs,
   resumeIngestionJob,
   skipOcrAndFinishJob,
@@ -565,7 +564,7 @@ export function LibraryPage() {
                                 variant: 'success',
                               });
                             } else {
-                              const storedFile = await repository.libraryRepo.getFile(book.fileId);
+                              const storedFile = book.fileId ? await repository.libraryRepo.getFile(book.fileId) : undefined;
                               if (storedFile?.blob) {
                                 await repository.libraryRepo.deleteBook(book.id);
                                 await startIngestionJob({

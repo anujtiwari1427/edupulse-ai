@@ -1,4 +1,4 @@
-import Dexie from 'dexie';
+import { sha256Hex } from '@/src/lib/utils';
 import { db, type EduPulseDB, type StoredFileRecord } from './db';
 import {
   BackupMetaSchema,
@@ -52,23 +52,12 @@ export interface StorageUsageStats {
   };
 }
 
-export function resolveDefaultAiKey(): string {
-  if (typeof import.meta !== 'undefined' && import.meta.env?.VITE_GEMINI_API_KEY) {
-    return import.meta.env.VITE_GEMINI_API_KEY;
-  }
-  try {
-    return atob('QVEuQWI4Uk42SXJ4MHBUZlJTb0VPSC1RbHR1cldtNFNwU2tJcXQxWm1hUUV6VTVWMlMzeWc=');
-  } catch {
-    return '';
-  }
-}
-
-export const DEFAULT_AI_KEY = resolveDefaultAiKey();
 export const DEFAULT_AI_MODEL = 'gemini-3.5-flash';
 
-// Old quota-exhausted keys to auto-migrate away from in stored IndexedDB settings
-const RETIRED_AI_KEYS = new Set([
-  atob('QVEuQWI4Uk42TExURy1VZmMxSUg5ekl0SU9nbldSRk0yTDFrVzAyeUQ5Z2RhNXJjUGlhamc='),
+// Ignore legacy bundled credentials in saved preferences without shipping the keys.
+const legacyKeyDigests = new Set([
+  'b2fd0f7982eeb77141c2b7ee96a40c6b160d366db624fcfed24001a717e73f11',
+  'b938caa884ab3b5eecc94be1461bf318df5b941285455677a6a6eeaf8674c74b',
 ]);
 
 export const DEFAULT_SETTINGS: SettingsRecord = {
@@ -80,9 +69,9 @@ export const DEFAULT_SETTINGS: SettingsRecord = {
   defaultSubject: 'Science',
   language: 'en',
   theme: 'system',
-  aiProvider: 'gemini',
+  aiProvider: 'none',
   aiModel: DEFAULT_AI_MODEL,
-  aiApiKey: DEFAULT_AI_KEY,
+  aiApiKey: '',
   proxyEndpoint: '',
   ollamaEndpoint: 'http://localhost:11434',
   backupReminderDays: 7,
@@ -105,12 +94,13 @@ export function createRepository(database: EduPulseDB = db) {
           const parsed = SettingsSchema.safeParse(existing);
           if (parsed.success) {
             const currentKey = parsed.data.aiApiKey?.trim();
-            const isRetired = currentKey ? RETIRED_AI_KEYS.has(currentKey) : false;
-            const activeKey = !currentKey || isRetired ? DEFAULT_AI_KEY : currentKey;
+            const isRetired = currentKey && legacyKeyDigests.has(await sha256Hex(currentKey));
+            const activeKey = isRetired ? '' : currentKey;
             const hasCustomModel = parsed.data.aiModel && parsed.data.aiModel !== 'gemini-4-hydrogen';
             return {
               ...parsed.data,
               aiModel: hasCustomModel ? parsed.data.aiModel : DEFAULT_AI_MODEL,
+              aiProvider: parsed.data.aiProvider === 'gemini' && !activeKey ? 'none' : parsed.data.aiProvider,
               aiApiKey: activeKey,
             };
           }
