@@ -9,13 +9,12 @@ import {
 import {
   ChapterSchema,
   type BoardType,
-  type BookRecord,
   type ChapterRecord,
   type LanguageCode,
   type SettingsRecord,
 } from '@/src/lib/zod-schemas';
 import type { DetectedChapter, ExtractedPage, OutlineItem } from './types';
-import { AppError, getErrorMessage } from '@/src/lib/errors';
+import { AppError } from '@/src/lib/errors';
 
 export interface AIChapterMetadata {
   bookId: string;
@@ -67,13 +66,11 @@ function buildSampleTextForAI(pages: ExtractedPage[], outline: OutlineItem[] = [
   const frontPages = sortedPages.filter((p) => p.pageNumber <= 25);
   const tocHeaders = /(?:(?:table\s+of\s+)?contents|index|अनुक्रमणिका|विषय[\s\-]*सूची)/i;
 
-  let tocFound = false;
   for (const page of frontPages) {
     if (tocHeaders.test(page.text.slice(0, 2000))) {
       sampleParts.push(
         `--- TABLE OF CONTENTS / INDEX (PDF Physical Page ${page.pageNumber}) ---\n${page.text.trim().slice(0, 4000)}`
       );
-      tocFound = true;
     }
   }
 

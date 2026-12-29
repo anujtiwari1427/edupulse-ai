@@ -776,7 +776,7 @@ export function SettingsPage() {
                   }}
                   ariaLabel="AI Provider Mode"
                   options={[
-                    { value: 'gemini', label: 'Google Gemini (Default AI — Auto-Configured)' },
+                    { value: 'gemini', label: 'Google Gemini (optional)' },
                     { value: 'ollama', label: 'Local Ollama (100% Offline & Free — Recommended for Privacy)' },
                     { value: 'groq', label: 'Groq (Ultra-Fast Cloud Inference — Free Tier)' },
                     { value: 'openrouter', label: 'OpenRouter (Multi-Model & Free Open-Source Models)' },
@@ -896,7 +896,7 @@ export function SettingsPage() {
                       <div>
                         <Label htmlFor="ai-key">
                           {settings.aiProvider === 'gemini'
-                            ? 'Gemini API Key (Auto-Configured default provided)'
+                            ? 'Gemini API key'
                             : settings.aiProvider === 'groq'
                               ? 'Groq API Key (Free at console.groq.com)'
                               : settings.aiProvider === 'openrouter'

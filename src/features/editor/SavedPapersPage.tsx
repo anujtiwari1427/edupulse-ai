@@ -2,7 +2,6 @@ import * as React from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useLiveQuery } from 'dexie-react-hooks';
 import {
-  ArrowRight,
   Copy,
   Download,
   FilePlus2,
@@ -59,7 +58,7 @@ export function SavedPapersPage() {
       if (statusFilter !== 'all' && p.status !== statusFilter) return false;
       if (!q) return true;
       const hay =
-        `${p.title} ${p.blueprintSnapshot.header.subject} ${p.blueprintSnapshot.header.board}`.toLowerCase();
+        `${p.title} ${p.blueprintSnapshot.header.subject} ${p.blueprintSnapshot.header.boardLabel || p.blueprintSnapshot.header.board}`.toLowerCase();
       return hay.includes(q);
     });
   }, [papers, query, statusFilter]);
@@ -288,7 +287,7 @@ export function SavedPapersPage() {
                   <div className="space-y-3">
                     <div className="flex items-start justify-between gap-2">
                       <Badge tone={boardTone as any} dot>
-                        {paper.blueprintSnapshot.header.board}
+                        {paper.blueprintSnapshot.header.boardLabel || paper.blueprintSnapshot.header.board}
                       </Badge>
                       <Badge
                         tone={
@@ -423,7 +422,7 @@ export function SavedPapersPage() {
                   <MetaLine
                     className="mt-1"
                     items={[
-                      paper.blueprintSnapshot.header.board,
+                      paper.blueprintSnapshot.header.boardLabel || paper.blueprintSnapshot.header.board,
                       `Class ${paper.blueprintSnapshot.header.classLevel}`,
                       paper.blueprintSnapshot.header.subject,
                       `${paper.blueprintSnapshot.totalMarks} Marks`,

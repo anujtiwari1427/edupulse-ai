@@ -119,7 +119,7 @@ function buildHeaderParagraphs(
               new Paragraph({
                 children: [
                   new TextRun({
-                    text: `${header.board}  |  Class ${header.classLevel}  |  ${header.subject}${
+                    text: `${header.boardLabel || header.board}  |  Class ${header.classLevel}  |  ${header.subject}${
                       header.examDate ? `  |  ${header.examDate}` : ''
                     }`,
                     bold: true,

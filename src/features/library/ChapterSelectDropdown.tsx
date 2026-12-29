@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { Check, ChevronDown, ListFilter, Search, X } from 'lucide-react';
+import { ChevronDown, ListFilter, Search, X } from 'lucide-react';
 import { Badge, Button, Checkbox, Input, Popover, PopoverContent, PopoverTrigger } from '@/src/components/ui';
 import { cn } from '@/src/lib/utils';
 import type { ChapterRecord } from '@/src/lib/zod-schemas';
@@ -63,7 +63,6 @@ export function ChapterSelectDropdown({
   };
 
   const selectedCount = selectedChapterIds.length;
-  const isAllSelected = chapters.length > 0 && selectedCount === chapters.length;
 
   return (
     <div className={cn('space-y-2', className)}>
@@ -100,7 +99,7 @@ export function ChapterSelectDropdown({
                 </span>
               ) : (
                 <div className="flex items-center gap-1.5 truncate">
-                  <Badge tone="brand" size="sm">
+                  <Badge tone="brand">
                     {selectedCount} selected
                   </Badge>
                   <span className="truncate text-[var(--text-secondary)]">
@@ -191,11 +190,10 @@ export function ChapterSelectDropdown({
                     )}
                   >
                     <div className="flex items-start gap-2.5 min-w-0">
-                      <div className="pt-0.5">
+                      <div className="pt-0.5" onClick={e=>e.stopPropagation()}>
                         <Checkbox
                           checked={checked}
                           onCheckedChange={() => handleToggle(ch.id)}
-                          onClick={(e) => e.stopPropagation()}
                           aria-label={`Select Chapter ${ch.order}: ${ch.title}`}
                         />
                       </div>

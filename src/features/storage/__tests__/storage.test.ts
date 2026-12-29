@@ -117,6 +117,7 @@ describe('Dexie Repository & Backup Round-Trip', () => {
       aiModel: 'gemini-4-hydrogen',
       aiApiKey: '',
       proxyEndpoint: '',
+      ollamaEndpoint: 'http://localhost:11434',
       backupReminderDays: 7,
       folderSyncEnabled: false,
       onboardingCompleted: true,

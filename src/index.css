@@ -2,7 +2,7 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 :root {
-  --bg-page: #f8fafc;
+  --bg-page: #f6f6f1;
   --bg-surface: #ffffff;
   --bg-subtle: #f1f5f9;
   --bg-muted: #e2e8f0;
@@ -14,12 +14,12 @@
   --border-hairline: #e2e8f0;
   --border-strong: #cbd5e1;
 
-  --brand-50: #eef2ff;
-  --brand-100: #e0e7ff;
+  --brand-50: #edf5f0;
+  --brand-100: #d9ece0;
   --brand-200: #c7d2fe;
-  --brand-500: #6366f1;
-  --brand-600: #4f46e5;
-  --brand-700: #4338ca;
+  --brand-500: #357460;
+  --brand-600: #205944;
+  --brand-700: #194e41;
   --brand-800: #3730a3;
 
   --accent-50: #fffbeb;
@@ -47,7 +47,7 @@
   --shadow-lg: 0 10px 15px -3px rgb(0 0 0 / 0.08), 0 4px 6px -4px rgb(0 0 0 / 0.05);
   --shadow-glow: 0 0 20px -3px rgba(99, 102, 241, 0.25);
 
-  --font-sans: 'Plus Jakarta Sans', 'Noto Sans Devanagari', system-ui, -apple-system, sans-serif;
+  --font-sans: system-ui, -apple-system, sans-serif;
   --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
 
   color-scheme: light;
@@ -59,7 +59,7 @@
   --bg-subtle: #182030;
   --bg-muted: #212c42;
 
-  --text-primary: #f8fafc;
+  --text-primary: #f6f6f1;
   --text-secondary: #94a3b8;
   --text-muted: #64748b;
 
@@ -70,9 +70,9 @@
   --brand-100: #2e287a;
   --brand-200: #3730a3;
   --brand-500: #818cf8;
-  --brand-600: #6366f1;
-  --brand-700: #4f46e5;
-  --brand-800: #4338ca;
+  --brand-600: #357460;
+  --brand-700: #205944;
+  --brand-800: #194e41;
 
   --accent-50: #2a1f09;
   --accent-500: #fbbf24;
@@ -244,4 +244,22 @@
     width: 100% !important;
     max-width: none !important;
   }
+}
+@theme {
+ --color-indigo-50:#eef6f1;
+ --color-indigo-100:#d8ebdf;
+ --color-indigo-200:#bddccd;
+ --color-indigo-300:#8fc9ae;
+ --color-indigo-400:#61b194;
+ --color-indigo-500:#308264;
+ --color-indigo-600:#205944;
+ --color-indigo-700:#194e41;
+ --color-indigo-800:#143e33;
+ --color-indigo-900:#11352d;
+ --color-indigo-950:#0d2822;
+}
+@media (max-width:800px){
+ html{scroll-behavior:auto}
+ .glass-panel,.glass-card,header,nav{backdrop-filter:none!important}
+ .animate-pulse,.animate-ping{animation:none!important}
 }

@@ -17,10 +17,6 @@ export default defineConfig(() => {
           'pwa-192x192.png',
           'pwa-512x512.png',
           'pwa-maskable-512x512.png',
-          'fonts/NotoSans-Regular.ttf',
-          'fonts/NotoSans-Bold.ttf',
-          'fonts/NotoSansDevanagari-Regular.ttf',
-          'fonts/NotoSansDevanagari-Bold.ttf',
         ],
         manifest: {
           id: '/',
@@ -28,7 +24,7 @@ export default defineConfig(() => {
           short_name: 'EduPulse',
           description:
             'Local-first question paper studio for Indian school teachers (CBSE, ICSE, Maharashtra Board).',
-          theme_color: '#4338ca',
+          theme_color: '#194e41',
           background_color: '#fafaf9',
           display: 'standalone',
           start_url: '/',
@@ -56,35 +52,13 @@ export default defineConfig(() => {
         },
         workbox: {
           maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
+          globIgnores: ['**/*worker*.js', '**/pdf-export-vendor*.js','**/docx-export-vendor*.js', '**/fonts/*.ttf'],
           globPatterns: ['**/*.{js,css,html,ico,png,svg,woff,woff2,ttf}'],
           runtimeCaching: [
             {
-              urlPattern: /^https:\/\/fonts\.googleapis\.com\/.*/i,
+              urlPattern: /\/(?:fonts\/[^/]+\.ttf|assets\/[^/]+-[\w-]+\.js)$/,
               handler: 'CacheFirst',
-              options: {
-                cacheName: 'google-fonts-cache',
-                expiration: {
-                  maxEntries: 10,
-                  maxAgeSeconds: 60 * 60 * 24 * 365,
-                },
-                cacheableResponse: {
-                  statuses: [0, 200],
-                },
-              },
-            },
-            {
-              urlPattern: /^https:\/\/fonts\.gstatic\.com\/.*/i,
-              handler: 'CacheFirst',
-              options: {
-                cacheName: 'gstatic-fonts-cache',
-                expiration: {
-                  maxEntries: 20,
-                  maxAgeSeconds: 60 * 60 * 24 * 365,
-                },
-                cacheableResponse: {
-                  statuses: [0, 200],
-                },
-              },
+              options: {cacheName: 'edupulse-assets-v2', expiration: {maxEntries: 60}},
             },
           ],
         },
@@ -150,14 +124,11 @@ export default defineConfig(() => {
       rollupOptions: {
         output: {
           manualChunks(id) {
-            if (id.includes('node_modules/react') || id.includes('node_modules/react-router')) {
+            if (/node_modules\/(react|react-dom|react-router|react-router-dom)\//.test(id)) {
               return 'react-vendor';
             }
             if (id.includes('node_modules/three')) {
               return 'three-vendor';
-            }
-            if (id.includes('node_modules/dexie')) {
-              return 'dexie-vendor';
             }
             if (id.includes('node_modules/i18next') || id.includes('node_modules/react-i18next')) {
               return 'i18n-vendor';

@@ -1,7 +1,7 @@
 import * as React from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { ArrowRight, BookOpen, CheckCircle2, FileText, Loader2, Sparkles, Zap } from 'lucide-react';
+import { ArrowRight, Loader2, Sparkles, Zap } from 'lucide-react';
 import { Alert, Badge, Button, Modal, Select } from '@/src/components/ui';
 import { ChapterSelectDropdown } from './ChapterSelectDropdown';
 import { db } from '@/src/features/storage/db';
@@ -12,7 +12,7 @@ import { BOGUS_OUTLINE_REGEX, applyAutoDetectedChaptersToBook } from '@/src/feat
 import { generateId } from '@/src/lib/utils';
 import { getErrorMessage } from '@/src/lib/errors';
 import { useUIStore } from '@/src/app/store';
-import type { BlueprintRecord, BookRecord, ChapterRecord, TemplateRecord } from '@/src/lib/zod-schemas';
+import type { BlueprintRecord, BookRecord } from '@/src/lib/zod-schemas';
 
 export interface QuickGeneratePaperModalProps {
   open: boolean;
@@ -161,6 +161,8 @@ export function QuickGeneratePaperModal({
 
       const savedBlueprint = await repository.papersRepo.saveBlueprint(blueprint);
       const genResult = await generateQuestionPaperJob(savedBlueprint, {
+        bookIds: [activeBook.id],
+        chapterIds: selectedChapterIds,
         title: blueprint.title,
         onProgress: (p) => setProgress(p),
       });
@@ -312,7 +314,7 @@ export function QuickGeneratePaperModal({
             <Sparkles className="h-4 w-4 text-indigo-500 shrink-0" />
             <span>AI Provider: <strong>{providerDisplay}</strong></span>
           </div>
-          <Badge tone="success" size="sm" dot>
+          <Badge tone="success" dot>
             Ready
           </Badge>
         </div>

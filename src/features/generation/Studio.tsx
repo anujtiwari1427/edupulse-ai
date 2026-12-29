@@ -1,57 +1,247 @@
-import { useState, useMemo, useRef } from 'react';
+import { useMemo, useState, useSyncExternalStore, memo } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
   BookOpen,
   FileText,
   Settings,
-  SlidersHorizontal,
-  Layers,
-  Minus,
-  Plus,
   RefreshCw,
-  Maximize2,
+  Menu,
   X,
   ArrowRight,
   LayoutGrid,
-  PenLine,
-  Clock3,
   Files,
-  KeyRound,
-  ChevronDown,
-  Menu,
   LayoutTemplate,
+  Plus,
+  Check,
+  Trash2,
+  ArrowLeft,
 } from 'lucide-react';
-import { quickPaper, patterns, marks, subjects, type Setup } from './quick-paper';
-import { repository } from '../storage/repository';
+import { quickPaper, preset, boards, type Row } from './quick-paper';
+import { subjects, topics } from './syllabus';
+import { LibrarySource, Notes } from './ChapterInput';
+import type { Source } from './exercises';
+import type { PaperRecord } from '@/src/lib/zod-schemas';
 import { sha256Hex, normalizeQuestionText } from '@/src/lib/utils';
 import './studio.css';
 
-const initial: Setup = {
-  subject: 'Mathematics',
-  board: 'CBSE',
-  grade: 10,
-  title: 'Unit Test 1',
-  school: '',
-  duration: 60,
-  counts: [5, 5, 1],
-  seed: 0,
-};
+const Sheet = memo(function Sheet({ paper, answers }: { paper: PaperRecord; answers: boolean }) {
+  const { header: h, totalMarks } = paper.blueprintSnapshot;
+  return (
+    <article className="exam">
+      {h.schoolName && <strong>{h.schoolName}</strong>}
+      <h2>{paper.title}</h2>
+      <p>
+        {h.subject} &nbsp;·&nbsp; Class {h.classLevel} &nbsp;·&nbsp; {h.boardLabel}
+      </p>
+      <div className="rule">
+        <b>Time: {h.durationMinutes} min</b>
+        <b>Maximum marks: {totalMarks}</b>
+      </div>
+      {answers ? (
+        <h3>Answer key · Set A</h3>
+      ) : (
+        <>
+          <b>Instructions</b>
+          <ol>
+            {h.generalInstructions.map((x) => (
+              <li key={x}>{x}</li>
+            ))}
+          </ol>
+        </>
+      )}
+      {paper.sections.map((sec) => (
+        <section key={sec.id}>
+          <h3>
+            {sec.name}
+            <span>
+              {sec.choiceRule.attemptCount} × {sec.marksPerQuestion} marks
+            </span>
+          </h3>
+          {sec.questions.map((q, i) => (
+            <div className="problem" key={q.id}>
+              <b>{i + 1}.</b>
+              <div>
+                {answers ? q.answer : q.text}
+                {!answers && q.options && (
+                  <div className="choices">
+                    {q.options.map((opt, j) => (
+                      <span key={j}>
+                        ({String.fromCharCode(97 + j)}) {opt}
+                      </span>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+          ))}
+        </section>
+      ))}
+    </article>
+  );
+});
 
+function NumberField({
+  label,
+  value,
+  max,
+  onChange,
+}: {
+  label: string;
+  value: number;
+  max: number;
+  onChange: (n: number) => void;
+}) {
+  const [typing, set] = useState<string | null>(null);
+  return (
+    <input
+      type="number"
+      inputMode="numeric"
+      min={1}
+      max={max}
+      required
+      aria-label={label}
+      value={typing ?? value}
+      onChange={(e) => {
+        const raw = e.target.value;
+        set(raw);
+        if (Number.isInteger(+raw) && +raw >= 1 && +raw <= max) onChange(+raw);
+      }}
+      onBlur={() => set(null)}
+    />
+  );
+}
+
+const modes = ['Topics', 'Library', 'Notes'] as const;
+const defaults = topics('Mathematics', 10).slice(0, 3);
+function subscribeLayout(update: () => void) {
+  const media = window.matchMedia('(max-width: 800px)');
+  media.addEventListener('change', update);
+  return () => media.removeEventListener('change', update);
+}
+function compactLayout() {
+  return window.matchMedia('(max-width: 800px)').matches;
+}
 export function Studio() {
-  const [s, set] = useState(initial);
-  const paper = useMemo(() => quickPaper(s), [s]);
-  const [key, showKey] = useState(false);
+  const compact = useSyncExternalStore(subscribeLayout, compactLayout);
+  const [grade, setGrade] = useState(10);
+  const [board, setBoard] = useState('CBSE');
+  const [subject, setSubject] = useState('Mathematics');
+  const [other, setOther] = useState('');
+  const [title, setTitle] = useState('Unit Test 1');
+  const [school, setSchool] = useState('');
+  const [duration, time] = useState(60);
+  const [seed, shuffle] = useState(0);
+  const [mode, selectMode] = useState<(typeof modes)[number]>('Topics');
+  const [sources, select] = useState<Source[]>(() => defaults.map((name) => ({ name })));
+  const [added, store] = useState<Source[]>([]);
+  const [rows, plan] = useState(() => preset(board, grade, subject));
+  const [answers, showKey] = useState(false);
   const [menu, openMenu] = useState(false);
   const [busy, save] = useState(false);
   const [error, warn] = useState('');
-  const dialog = useRef<HTMLDialogElement>(null);
+  const [notice, notify] = useState('');
+  const [mobile, preview] = useState(false);
   const navigate = useNavigate();
-  const total = s.counts.reduce((a, b) => a + b, 0);
-  const patch = (change: Partial<Setup>) => set({ ...s, ...change });
+  const actual = subject === 'Other subject' ? other.trim() : subject;
+  const catalog = topics(subject, grade);
+  const patternKey = JSON.stringify(['edupulse-pattern', board, grade, actual]);
+  function savedPattern(write: boolean) {
+    try {
+      if (write) {
+        localStorage.setItem(patternKey, JSON.stringify({ rows, duration }));
+        notify('Pattern saved on this device for ' + actual + ', Class ' + grade + '.');
+        return;
+      }
+      const stored = JSON.parse(localStorage.getItem(patternKey) || 'null');
+      if (
+        !stored ||
+        !Array.isArray(stored.rows) ||
+        !stored.rows.length ||
+        stored.rows.length > 8 ||
+        !Number.isInteger(stored.duration) ||
+        stored.duration < 10 ||
+        stored.duration > 360 ||
+        !stored.rows.every(
+          (r: Row) =>
+            [r.points, r.count, r.attempt].every((v) => Number.isInteger(v) && v > 0) &&
+            r.points <= 20 &&
+            r.count <= 50 &&
+            r.attempt <= r.count
+        )
+      ) {
+        notify('No saved pattern for this board, class and subject.');
+        return;
+      }
+      plan(stored.rows);
+      time(stored.duration);
+      notify('Saved pattern applied.');
+    } catch {
+      notify('Pattern storage is unavailable on this device.');
+    }
+  }
+  const isMath = grade === 10 && subject === 'Mathematics';
+  const data = useMemo(
+    () => quickPaper({ grade, subject, board, sources, rows, seed }),
+    [grade, subject, board, sources, rows, seed]
+  );
+  const paper = useMemo(() => {
+    const bp = data.paper.blueprintSnapshot;
+    const name = title.trim() || 'Untitled assessment';
+    return {
+      ...data.paper,
+      title: name,
+      blueprintSnapshot: {
+        ...bp,
+        title: name,
+        header: {
+          ...bp.header,
+          subject: actual,
+          schoolName: school,
+          examTitle: name,
+          durationMinutes: duration,
+        },
+      },
+    };
+  }, [data, title, school, duration, actual]);
+  const total = rows.reduce((a, b) => a + b.count, 0);
+  const marks = rows.reduce((a, b) => a + b.points * b.attempt, 0);
+  const usable = total - data.missing;
+  const enabled = !!(
+    (mode === 'Topics' || sources.every((x) => x.items)) &&
+    actual &&
+    title.trim() &&
+    usable &&
+    !data.missing &&
+    !busy
+  );
+  function reset(nextBoard: string, g: number, sub: string) {
+    notify('');
+    setBoard(nextBoard);
+    setGrade(g);
+    setSubject(sub);
+    plan(preset(nextBoard, g, sub));
+    time(60);
+    if (sub !== subject || g !== grade) {
+      const pool = topics(sub, g);
+      select(pool.slice(0, 3).map((name) => ({ name })));
+      store([]);
+      selectMode(pool.length ? 'Topics' : 'Notes');
+    }
+  }
+  function add(input: Source[]) {
+    const names = input.map((x) => x.name);
+    store((prev) => [...prev.filter((x) => !names.includes(x.name)), ...input]);
+    select((prev) => [...prev.filter((x) => x.items && !names.includes(x.name)), ...input]);
+  }
+  function change(index: number, patch: Partial<Row>) {
+    plan(rows.map((row, i) => (i !== index ? row : { ...row, ...patch })));
+  }
   async function generate() {
+    if (!enabled) return;
     save(true);
     warn('');
     try {
+      const { repository } = await import('../storage/repository');
       const draft = structuredClone(paper);
       await Promise.all(
         draft.sections.flatMap((sec) =>
@@ -60,82 +250,38 @@ export function Studio() {
           })
         )
       );
-      await repository.papersRepo.savePaper(draft, 'Created in generator');
+      await repository.papersRepo.savePaper(draft, 'Created in paper builder');
       navigate('/app/editor/' + draft.id);
     } catch {
-      warn('Could not save the draft. Check available browser storage and try again.');
+      warn('Could not save this paper. Check device storage and try again.');
       save(false);
     }
   }
-  function sheet() {
-    return (
-      <article className="exam">
-        {s.school.trim() && <strong>{s.school}</strong>}
-        <h2>{paper.title}</h2>
-        <p>
-          {s.subject} &nbsp;•&nbsp; Class {s.grade} &nbsp;•&nbsp;{' '}
-          {s.board === 'MAHARASHTRA' ? 'Maharashtra' : s.board}
-        </p>
-        <div className="rule">
-          <b>Time: {s.duration} min</b>
-          <b>Maximum Marks: {paper.blueprintSnapshot.totalMarks}</b>
-        </div>
-        {key ? (
-          <h3>Answer key · Set A</h3>
-        ) : (
-          <>
-            <b>General Instructions</b>
-            <ol>
-              {paper.blueprintSnapshot.header.generalInstructions.map((x) => (
-                <li key={x}>{x}</li>
-              ))}
-            </ol>
-          </>
-        )}
-        {paper.sections.map((sec) => (
-          <section key={sec.id}>
-            <h3>
-              {sec.name}
-              <span>
-                {sec.questions.length} × {sec.marksPerQuestion} ={' '}
-                {sec.questions.length * sec.marksPerQuestion}
-              </span>
-            </h3>
-            {sec.questions.map((q, i) => (
-              <div className="problem" key={q.id}>
-                <b>{i + 1}.</b>
-                <div>
-                  {key ? q.answer : q.text}
-                  {!key && q.options && (
-                    <div className="choices">
-                      {q.options.map((opt, j) => (
-                        <span key={j}>
-                          ({String.fromCharCode(97 + j)}) {opt}
-                        </span>
-                      ))}
-                    </div>
-                  )}
-                </div>
-              </div>
-            ))}
-          </section>
-        ))}
-        {!total && <p>Add a question to start your paper.</p>}
-      </article>
-    );
-  }
+  const chips = [
+    ...catalog
+      .filter((name) => mode === 'Topics' && !added.some((x) => x.name === name))
+      .map((name) => ({ name }) as Source),
+    ...added,
+  ];
   return (
     <div className="studio">
       <header>
         <div className="wrap">
           <Link className="studioLogo" to="/">
             <img src="/icon.svg" alt="" width="36" />
-            EduPulse <em>AI</em>
+            EduPulse
           </Link>
           <nav className={menu ? 'open' : ''}>
-            <Link to="/" aria-current="page" onClick={() => openMenu(false)}>
-              <PenLine />
-              Generator
+            <Link
+              to="/"
+              aria-current="page"
+              onClick={() => {
+                openMenu(false);
+                preview(false);
+              }}
+            >
+              <FileText />
+              Paper builder
             </Link>
             <Link to="/app/papers">
               <Files />
@@ -166,16 +312,17 @@ export function Studio() {
       <main className="wrap">
         <div className="intro">
           <div>
-            <h1>Question paper generator</h1>
-            <p>Build a practice paper, review the answers and export to PDF or Word.</p>
+            <h1>Create a question paper</h1>
+            <p>Choose chapters and set marks. Your paper stays on this device.</p>
           </div>
           <Link to="/app" className="secondary" aria-label="Open Workspace">
             <LayoutGrid />
-            Open workspace
+            Workspace
           </Link>
         </div>
-        <div className="workbench">
+        <div className={'workbench ' + (mobile ? 'showPaper' : '')}>
           <form
+            id="builder"
             onSubmit={(e) => {
               e.preventDefault();
               void generate();
@@ -184,121 +331,259 @@ export function Studio() {
             <fieldset disabled={busy}>
               <section className="box">
                 <h2>
-                  <SlidersHorizontal />
-                  Paper details
+                  <i>01</i>Exam details
                 </h2>
                 <div className="fields">
-                  <label className="wide">
-                    Exam title
-                    <input
-                      value={s.title}
-                      required
-                      maxLength={150}
-                      onChange={(e) => patch({ title: e.target.value })}
-                    />
-                  </label>
                   <label>
                     Board
-                    <div>
-                      <select
-                        value={s.board}
-                        onChange={(e) => patch({ board: e.target.value as Setup['board'] })}
-                      >
-                        <option>CBSE</option>
-                        <option>ICSE</option>
-                        <option value="MAHARASHTRA">Maharashtra</option>
-                      </select>
-                      <ChevronDown />
-                    </div>
+                    <select value={board} onChange={(e) => reset(e.target.value, grade, subject)}>
+                      {boards.map((b) => (
+                        <option value={b} key={b}>
+                          {b === 'ICSE' ? 'ICSE / ISC' : b}
+                        </option>
+                      ))}
+                    </select>
                   </label>
                   <label>
                     Class
-                    <div>
-                      <select value={s.grade} onChange={(e) => patch({ grade: +e.target.value })}>
-                        {[8, 9, 10].map((g) => (
-                          <option key={g} value={g}>
-                            Class {g}
-                          </option>
-                        ))}
-                      </select>
-                      <ChevronDown />
-                    </div>
+                    <select value={grade} onChange={(e) => reset(board, +e.target.value, subject)}>
+                      {Array.from({ length: 12 }, (_, i) => (
+                        <option key={i} value={i + 1}>
+                          Class {i + 1}
+                        </option>
+                      ))}
+                    </select>
                   </label>
                   <label>
                     Subject
-                    <div>
-                      <select
-                        value={s.subject}
-                        onChange={(e) => patch({ subject: e.target.value as Setup['subject'] })}
-                      >
-                        {subjects.map((sub) => (
-                          <option key={sub}>{sub}</option>
-                        ))}
-                      </select>
-                      <ChevronDown />
-                    </div>
+                    <select value={subject} onChange={(e) => reset(board, grade, e.target.value)}>
+                      {subjects.map((sub) => (
+                        <option key={sub}>{sub}</option>
+                      ))}
+                    </select>
                   </label>
                   <label>
-                    Duration
-                    <div>
-                      <select
-                        value={s.duration}
-                        onChange={(e) => patch({ duration: +e.target.value })}
-                      >
-                        {[15, 30, 45, 60, 90, 120, 150, 180].map((n) => (
-                          <option key={n} value={n}>
-                            {n} minutes
-                          </option>
-                        ))}
-                      </select>
-                      <Clock3 />
-                    </div>
+                    Duration (min)
+                    <NumberField
+                      label="Duration"
+                      value={duration}
+                      max={360}
+                      onChange={(n) => time(Math.max(10, n))}
+                    />
+                  </label>
+                  {subject === 'Other subject' && (
+                    <label className="wide">
+                      Subject name
+                      <input
+                        required
+                        maxLength={120}
+                        value={other}
+                        onChange={(e) => setOther(e.target.value)}
+                      />
+                    </label>
+                  )}
+                  <label className="wide">
+                    Exam title
+                    <input
+                      required
+                      value={title}
+                      maxLength={180}
+                      onChange={(e) => setTitle(e.target.value)}
+                    />
                   </label>
                 </div>
                 <details>
-                  <summary>School name (optional)</summary>
+                  <summary>School name</summary>
                   <input
                     aria-label="School name"
-                    placeholder="Enter school name"
+                    placeholder="Add your school"
                     maxLength={180}
-                    value={s.school}
-                    onChange={(e) => patch({ school: e.target.value })}
+                    value={school}
+                    onChange={(e) => setSchool(e.target.value)}
                   />
                 </details>
               </section>
+              <section className="box sources">
+                <h2>
+                  <i>02</i>Chapters <small>{sources.length} selected</small>
+                </h2>
+                <div className="modes">
+                  {modes.map((m) => (
+                    <button
+                      type="button"
+                      aria-pressed={mode === m}
+                      key={m}
+                      onClick={() => {
+                        selectMode(m);
+                        if (m !== 'Topics') select((prev) => prev.filter((x) => x.items));
+                        else if (!sources.length)
+                          select(catalog.slice(0, 3).map((name) => ({ name })));
+                      }}
+                    >
+                      {m}
+                    </button>
+                  ))}
+                </div>
+                {mode === 'Library' && <LibrarySource key={grade + subject} apply={add} />}
+                {mode === 'Notes' && <Notes key={grade + subject} apply={add} />}
+                {mode === 'Topics' && !catalog.length && (
+                  <p>Use Library or Notes to add chapters for this subject.</p>
+                )}
+                {mode === 'Topics' && catalog.length > 0 && (
+                  <p>Practice topics. For textbook-specific material, use Library or Notes.</p>
+                )}
+                <div className="chips">
+                  {chips.map((src) => {
+                    const active = sources.some((x) => x.name === src.name);
+                    return (
+                      <button
+                        key={src.name}
+                        aria-pressed={active}
+                        type="button"
+                        onClick={() =>
+                          select(
+                            active ? sources.filter((x) => x.name !== src.name) : [...sources, src]
+                          )
+                        }
+                      >
+                        {active ? <Check /> : <Plus />}
+                        {src.name}
+                        {src.items ? ' (' + src.items.length + ')' : ''}
+                      </button>
+                    );
+                  })}
+                </div>
+                {added.length > 0 && (
+                  <p>
+                    Added chapters stay here until you change class, subject or leave this page.
+                    Save the paper before leaving.
+                  </p>
+                )}
+              </section>
               <section className="box pattern">
                 <h2>
-                  <Layers />
-                  Question pattern <small>{paper.blueprintSnapshot.totalMarks} marks</small>
+                  <i>03</i>Paper pattern <small>{marks} marks</small>
                 </h2>
-                {patterns.map((name, k) => (
-                  <div className="row" key={name}>
-                    <b>{String.fromCharCode(65 + k)}</b>
-                    <div>
-                      {name}
-                      <span>
-                        {marks[k]} {k ? 'marks' : 'mark'} each
-                      </span>
+                <div className="presets">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      plan(preset(board, grade, subject));
+                      time(60);
+                    }}
+                  >
+                    Unit test
+                  </button>
+                  {isMath && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        plan(preset(board, grade, subject, true));
+                        time(['CBSE', 'ICSE'].includes(board) ? 180 : 120);
+                      }}
+                    >
+                      {board === 'CBSE'
+                        ? 'CBSE 2025–26'
+                        : board === 'ICSE'
+                          ? 'ICSE 2026'
+                          : 'State practice'}{' '}
+                      · {['CBSE', 'ICSE'].includes(board) ? 80 : 40} marks
+                    </button>
+                  )}
+                </div>
+                <p>
+                  {isMath && ['CBSE', 'ICSE'].includes(board)
+                    ? 'Practice section totals only. Check question types and internal choices against your specimen.'
+                    : 'Editable practice layout. Match the counts and marks to your school or state blueprint.'}
+                </p>
+                <div className="gridRow">
+                  <span />
+                  <span>Questions</span>
+                  <span>Attempt</span>
+                  <span>Marks each</span>
+                  <span />
+                </div>
+                {rows.map((r, i) => {
+                  const letter = String.fromCharCode(65 + i);
+                  return (
+                    <div className="gridRow" key={letter}>
+                      <b>{letter}</b>
+                      <NumberField
+                        label={letter + ' questions'}
+                        value={r.count}
+                        max={50}
+                        onChange={(count) =>
+                          change(i, {
+                            count,
+                            attempt: r.attempt === r.count ? count : Math.min(count, r.attempt),
+                          })
+                        }
+                      />
+                      <NumberField
+                        label={letter + ' attempt'}
+                        value={r.attempt}
+                        max={r.count}
+                        onChange={(attempt) => change(i, { attempt })}
+                      />
+                      <NumberField
+                        label={letter + ' marks'}
+                        value={r.points}
+                        max={20}
+                        onChange={(points) => change(i, { points })}
+                      />
+                      <button
+                        type="button"
+                        className="tool"
+                        aria-label={'Remove ' + letter}
+                        disabled={rows.length === 1}
+                        onClick={() => plan(rows.filter((_, j) => i !== j))}
+                      >
+                        <Trash2 />
+                      </button>
                     </div>
-                    <div className="counter">
-                      {[-1, 1].map((delta) => (
-                        <button
-                          type="button"
-                          key={delta}
-                          aria-label={(delta < 0 ? 'Remove ' : 'Add ') + name}
-                          disabled={s.counts[k]! + delta < 0 || s.counts[k]! + delta > 10}
-                          onClick={() =>
-                            patch({ counts: s.counts.map((n, i) => (i === k ? n + delta : n)) })
-                          }
-                        >
-                          {delta < 0 ? <Minus /> : <Plus />}
-                        </button>
-                      ))}
-                      <output>{s.counts[k]}</output>
-                    </div>
-                  </div>
-                ))}
-                <button className="generate" disabled={!total || !s.title.trim()}>
+                  );
+                })}
+                <button
+                  type="button"
+                  className="add"
+                  disabled={rows.length >= 8}
+                  onClick={() => plan([...rows, { count: 1, attempt: 1, points: 2 }])}
+                >
+                  <Plus />
+                  Add section
+                </button>
+                <div className="presets">
+                  <button type="button" disabled={!actual} onClick={() => savedPattern(true)}>
+                    Save pattern
+                  </button>
+                  <button type="button" disabled={!actual} onClick={() => savedPattern(false)}>
+                    Load pattern
+                  </button>
+                </div>
+                {notice && <p role="status">{notice}</p>}
+                {!!data.missing && (
+                  <p role="alert">
+                    Available {usable} of {total}. Add more material or reduce question counts.
+                  </p>
+                )}
+                {!!data.missing && !!usable && (
+                  <button
+                    className="secondary"
+                    type="button"
+                    onClick={() =>
+                      plan(
+                        paper.sections.map((sec) => ({
+                          count: sec.questions.length,
+                          attempt: sec.choiceRule.attemptCount!,
+                          points: sec.marksPerQuestion,
+                        }))
+                      )
+                    }
+                  >
+                    Use available questions
+                  </button>
+                )}
+                <button className="generate desktop" disabled={!enabled}>
                   {busy ? 'Saving…' : 'Generate paper'}
                   <ArrowRight />
                 </button>
@@ -306,67 +591,67 @@ export function Studio() {
               </section>
             </fieldset>
             <Link className="advanced" to="/app/create">
-              Use textbooks, question banks or AI <ArrowRight />
+              Advanced blueprint editor <ArrowRight />
             </Link>
           </form>
           <section className="preview box">
             <div className="bar">
-              <h2>
-                <FileText />
-                Live preview
-              </h2>
+              <h2>Preview</h2>
               <button
                 className="tool"
-                title="New question variation"
-                aria-label="New question variation"
-                onClick={() => patch({ seed: s.seed + 1 })}
+                title="New variation"
+                aria-label="New variation"
+                onClick={() => shuffle(seed + 1)}
               >
                 <RefreshCw />
-              </button>
-              <button
-                className="tool"
-                title="Expand preview"
-                aria-label="Expand preview"
-                onClick={() => dialog.current?.showModal()}
-              >
-                <Maximize2 />
               </button>
             </div>
             <div className="tabs">
               {[false, true].map((v) => (
-                <button key={String(v)} aria-pressed={v === key} onClick={() => showKey(v)}>
-                  {v ? (
-                    <>
-                      <KeyRound />
-                      Answer key
-                    </>
-                  ) : (
-                    <>Question paper</>
-                  )}
+                <button key={String(v)} aria-pressed={v === answers} onClick={() => showKey(v)}>
+                  {v ? 'Answer key' : 'Question paper'}
                 </button>
               ))}
             </div>
             <div className="canvas" tabIndex={0}>
-              {sheet()}
+              {!!data.missing && (
+                <p role="status">
+                  Partial preview · {usable} of {total} questions. Add chapters or edit the pattern.
+                </p>
+              )}
+              {(!compact || mobile) && !!usable && <Sheet paper={paper} answers={answers} />}
             </div>
             <footer>
-              {total} questions <span>·</span> {paper.blueprintSnapshot.totalMarks} marks{' '}
-              <span>·</span> {s.duration} min
+              {usable} questions · {paper.blueprintSnapshot.totalMarks} marks · {duration} min
             </footer>
           </section>
         </div>
-        <p className="note">
-          Built-in exercises cover algebra, rates and English grammar. Board and class labels do not
-          guarantee syllabus coverage. For a board-specific pattern,{' '}
-          <Link to="/app/templates">choose a template</Link>.
-        </p>
+        <div className="mobileBar">
+          <button
+            type="button"
+            onClick={() => {
+              preview(!mobile);
+              window.scrollTo({ top: 0, behavior: 'instant' });
+            }}
+          >
+            {mobile ? (
+              <>
+                <ArrowLeft />
+                Edit
+              </>
+            ) : (
+              'Preview'
+            )}
+          </button>
+          <button className="generate" form="builder" disabled={!enabled}>
+            {busy
+              ? 'Saving…'
+              : data.missing
+                ? usable + ' of ' + total + ' ready'
+                : 'Generate · ' + marks + ' marks'}
+          </button>
+        </div>
       </main>
-      <dialog aria-label="Expanded preview" ref={dialog}>
-        <button className="tool" aria-label="Close preview" onClick={() => dialog.current?.close()}>
-          <X />
-        </button>
-        {sheet()}
-      </dialog>
     </div>
   );
 }

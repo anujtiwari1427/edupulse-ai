@@ -169,6 +169,7 @@ export const BlueprintSectionSchema = z.object({
 export type BlueprintSection = z.infer<typeof BlueprintSectionSchema>;
 
 export const BlueprintHeaderSchema = z.object({
+  boardLabel: z.string().max(100).optional(),
   schoolName: z.string().max(200),
   logoFileId: z.string().optional(),
   board: BoardSchema,
@@ -265,17 +266,6 @@ export const ExportRecordSchema = z.object({
 });
 export type ExportRecord = z.infer<typeof ExportRecordSchema>;
 
-function getInitialAiKey(): string {
-  if (typeof import.meta !== 'undefined' && import.meta.env?.VITE_GEMINI_API_KEY) {
-    return import.meta.env.VITE_GEMINI_API_KEY;
-  }
-  try {
-    return atob('QVEuQWI4Uk42SXJ4MHBUZlJTb0VPSC1RbHR1cldtNFNwU2tJcXQxWm1hUUV6VTVWMlMzeWc=');
-  } catch {
-    return '';
-  }
-}
-
 export const SettingsSchema = z.object({
   id: z.literal('default'),
   teacherName: z.string().max(120).default(''),
@@ -286,9 +276,9 @@ export const SettingsSchema = z.object({
   defaultSubject: z.string().max(120).default('Science'),
   language: LanguageSchema.default('en'),
   theme: ThemePreferenceSchema.default('system'),
-  aiProvider: AIProviderSchema.default('gemini'),
+  aiProvider: AIProviderSchema.default('none'),
   aiModel: z.string().max(120).default('gemini-3.5-flash'),
-  aiApiKey: z.string().max(400).default(getInitialAiKey),
+  aiApiKey: z.string().max(400).default(''),
   proxyEndpoint: z.string().max(300).default(''),
   ollamaEndpoint: z.string().max(300).default('http://localhost:11434'),
   backupReminderDays: z.number().int().min(1).max(90).default(7),

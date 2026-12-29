@@ -4,16 +4,13 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import {
   ArrowRight,
   BookOpen,
-  CheckCircle2,
   Download,
   FilePlus2,
   FileText,
   FolderSync,
   GraduationCap,
   HardDrive,
-  HelpCircle,
   LayoutTemplate,
-  Layers,
   ShieldCheck,
   Sparkles,
 } from 'lucide-react';
